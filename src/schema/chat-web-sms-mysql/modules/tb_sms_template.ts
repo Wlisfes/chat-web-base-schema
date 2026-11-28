@@ -13,6 +13,7 @@ export enum TbSmsTemplateColumn {
     TYPE = 'type',
     AUDIT = 'audit',
     CONTENT = 'content',
+    HTML_CONTENT = 'html_content',
     REJECT_REASON = 'reject_reason',
     CREATE_BY = 'create_by',
     MODIFY_BY = 'modify_by',
@@ -68,8 +69,13 @@ export class TbSmsTemplateDto extends DataBaseByDto {
     @ApiProperty({ description: '模板内容，变量使用 ${name}', example: '您的验证码为 ${code}，5分钟内有效。' })
     @IsString({ message: '模板内容必须是字符串' })
     @IsNotEmpty({ message: '模板内容必填' })
-    @MaxLength(1000, { message: '模板内容长度不能超过1000位' })
+    @MaxLength(1024, { message: '模板内容长度不能超过1024位' })
     content: string
+
+    @ApiProperty({ description: '模板富文本内容', example: '<p>您的验证码为 ${code}，5分钟内有效。</p>' })
+    @IsString({ message: '模板富文本内容必须是字符串' })
+    @IsNotEmpty({ message: '模板富文本内容必填' })
+    htmlContent: string
 
     @ApiProperty({ description: '审核驳回原因', required: false, example: '营销内容缺少退订说明' })
     @IsOptional()
@@ -108,8 +114,11 @@ export class TbSmsTemplate extends DataBaseByAdapter {
     })
     audit: TbSmsTemplateAudit
 
-    @Column({ name: TbSmsTemplateColumn.CONTENT, type: 'varchar', length: 1000, nullable: false, comment: '模板内容，变量使用 ${name}' })
+    @Column({ name: TbSmsTemplateColumn.CONTENT, type: 'text', nullable: false, comment: '模板内容，变量使用 ${name}' })
     content: string
+
+    @Column({ name: TbSmsTemplateColumn.HTML_CONTENT, type: 'text', nullable: false, comment: '模板富文本内容' })
+    htmlContent: string
 
     @Column({ name: TbSmsTemplateColumn.REJECT_REASON, type: 'varchar', length: 512, nullable: true, comment: '审核驳回原因' })
     rejectReason: string

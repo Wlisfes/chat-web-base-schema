@@ -82,14 +82,14 @@ function checkDependencies(service, target) {
     }
 }
 
-/** 覆盖安装本地构建产物，保留包内嵌套的 node_modules。 */
+/** 覆盖安装本地构建产物，并删除包内嵌套依赖，避免加载两份 typeorm。 */
 function link(service) {
     if (!fs.existsSync(path.join(ROOT, 'dist', 'index.js'))) {
         throw new Error('未找到 dist，请先执行 yarn build')
     }
     const target = targetDir(service)
     fs.mkdirSync(target, { recursive: true })
-    for (const item of [...COPY_ITEMS, 'src']) {
+    for (const item of [...COPY_ITEMS, 'src', 'node_modules']) {
         fs.rmSync(path.join(target, item), { recursive: true, force: true })
     }
     for (const item of COPY_ITEMS) {

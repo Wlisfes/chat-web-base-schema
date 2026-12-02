@@ -383,8 +383,25 @@ validateTable({
     enumComments: [
         smsSchema.TbSmsAppTypeDefinition.comment,
         smsSchema.TbSmsTaskStatusDefinition.comment,
-        smsSchema.TbSmsTaskSourceDefinition.comment
+        smsSchema.TbSmsTaskSourceDefinition.comment,
+        smsSchema.TbSmsTaskInputModeDefinition.comment,
+        smsSchema.TbSmsMessageEncodingDefinition.comment
     ]
+})
+
+validateTable({
+    entity: smsSchema.TbSmsNumberFile,
+    dto: smsSchema.TbSmsNumberFileDto,
+    columns: smsSchema.TbSmsNumberFileColumn,
+    sqlPath: resolve(smsServiceRoot, 'sql/tb_sms_number_file.sql'),
+    enumComments: [smsSchema.TbSmsNumberFileStatusDefinition.comment]
+})
+
+validateTable({
+    entity: smsSchema.TbSmsNumberFileInvalid,
+    dto: smsSchema.TbSmsNumberFileInvalidDto,
+    columns: smsSchema.TbSmsNumberFileInvalidColumn,
+    sqlPath: resolve(smsServiceRoot, 'sql/tb_sms_number_file_invalid.sql')
 })
 
 validateTable({

@@ -13,6 +13,8 @@ CREATE TABLE IF NOT EXISTS `tb_sms_message` (
     `template_id` varchar(64) NULL COMMENT '短信模板ID快照',
     `country_key_id` int NOT NULL COMMENT 'Finance 国家/地区主键',
     `mcc` varchar(4) NOT NULL COMMENT '移动国家代码',
+    `country_code` varchar(10) NULL COMMENT '国家/地区国际区号：不带 + 号，与接收号码的区号部分一致',
+    `national_number` varchar(32) NULL COMMENT '国内号码：不含国际区号。库内保存完整号码，打码只在接口层处理，这里不新增展示用打码字段',
     `to_number` varchar(32) NOT NULL COMMENT '接收号码：含国际区号，不带 + 号',
     `content` varchar(1000) NOT NULL COMMENT '实际发送内容',
     `encoding` varchar(16) NOT NULL COMMENT '编码方式：GSM7=GSM7（纯英文、数字和常用符号）；UCS2=UCS2（包含中文、emoji 等非 GSM7 字符）',

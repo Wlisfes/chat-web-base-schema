@@ -30,8 +30,18 @@ data such as exchange rates or SMS records stays in the owning service database.
 Import the SMS application and quote table definitions owned by `chat-web-sms-service` from the SMS schema subpath:
 
 ```ts
-import { TbSmsApp, TbSmsQuote, TbSmsQuoteDraft } from '@wlisfes/chat-web-base-schema/chat-web-sms-mysql'
+import {
+    TbSmsApp,
+    TbSmsMessage,
+    TbSmsNumberFile,
+    TbSmsNumberFileInvalid,
+    TbSmsQuote,
+    TbSmsQuoteDraft,
+    TbSmsTask
+} from '@wlisfes/chat-web-base-schema/chat-web-sms-mysql'
 ```
+
+`chat-web-sms-service` registers these entities in TypeORM and applies `sql/changes` outside the service. Customer number files live in `tb_sms_number_file`; invalid samples live in `tb_sms_number_file_invalid`.
 
 CRM customers are referenced by `userKeyId`; SMS reads customer data through the CRM Feign client.
 

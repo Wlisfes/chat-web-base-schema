@@ -1,9 +1,10 @@
 import { Column, Entity, Index } from 'typeorm'
 import { ApiProperty } from '@nestjs/swagger'
-import { IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, MaxLength, Min } from 'class-validator'
-import { BigintNumberTransformer, DataBaseByAdapter, DataBaseByDto, DateWithColumn, defineEnumMetadata } from '@/utils'
+import { IsEnum, IsInt, IsNotEmpty, IsObject, IsOptional, IsString, MaxLength, Min } from 'class-validator'
+import { BigintNumberTransformer, DataBaseByAdapter, DataBaseByDto, DateWithColumn, WithJsonColumn, defineEnumMetadata } from '@/utils'
 import { IsDateCustomize } from '@/decorator/common.decorator'
 import { TbSmsAppType, TbSmsAppTypeDefinition } from './tb_sms_app'
+import { TbSmsMessageEncoding, TbSmsMessageEncodingDefinition } from './tb_sms_message'
 
 export enum TbSmsTaskColumn {
     KEY_ID = 'key_id',
@@ -27,6 +28,13 @@ export enum TbSmsTaskColumn {
     SOURCE = 'source',
     FILE_KEY = 'file_key',
     FILE_NAME = 'file_name',
+    INPUT_MODE = 'input_mode',
+    VARIABLES_JSON = 'variables_json',
+    RENDERED_LENGTH = 'rendered_length',
+    ENCODING = 'encoding',
+    BILLING_SEGMENTS = 'billing_segments',
+    QUOTE_SNAPSHOT_JSON = 'quote_snapshot_json',
+    FAILURE_REASON = 'failure_reason',
     TOTAL_COUNT = 'total_count',
     SUCCESS_COUNT = 'success_count',
     FAIL_COUNT = 'fail_count',
@@ -64,6 +72,17 @@ export enum TbSmsTaskSource {
 export const TbSmsTaskSourceDefinition = defineEnumMetadata(TbSmsTaskSource, '短信任务来源', {
     [TbSmsTaskSource.WEB]: { label: 'WEB', description: '客户在网页创建', type: 'info' },
     [TbSmsTaskSource.API]: { label: 'API', description: '调用提交接口创建', type: 'success' }
+})
+
+/** 客户短信第一期录入方式。手工号码不落任务行，文件号码只存对象键。 */
+export enum TbSmsTaskInputMode {
+    MANUAL = 'manual',
+    FILE = 'file'
+}
+
+export const TbSmsTaskInputModeDefinition = defineEnumMetadata(TbSmsTaskInputMode, '短信任务录入方式', {
+    [TbSmsTaskInputMode.MANUAL]: { label: '手工录入', description: '号码由调用方逐条提交，不写入任务行', type: 'info' },
+    [TbSmsTaskInputMode.FILE]: { label: '号码文件', description: '号码来自已校验的号码文件，任务只存对象键和文件名', type: 'success' }
 })
 
 export class TbSmsTaskDto extends DataBaseByDto {
@@ -186,6 +205,72 @@ export class TbSmsTaskDto extends DataBaseByDto {
     @IsString({ message: '号码文件名必须是字符串' })
     @MaxLength(255, { message: '号码文件名长度不能超过255位' })
     fileName: string
+
+    @ApiProperty({
+        description: TbSmsTaskInputModeDefinition.comment,
+        enum: TbSmsTaskInputMode,
+        enumName: 'TbSmsTaskInputMode',
+        example: TbSmsTaskInputMode.FILE
+    })
+    @IsEnum(TbSmsTaskInputMode, { message: '短信任务录入方式格式错误' })
+    inputMode: TbSmsTaskInputMode
+
+    @ApiProperty({
+        description: '整批变量：同一任务共用一组模板变量，没有按行不同变量',
+        type: Object,
+        required: false,
+        example: { code: '123456' }
+    })
+    @IsOptional()
+    @IsObject({ message: '整批变量必须是对象' })
+    variablesJson: Record<string, unknown>
+
+    @ApiProperty({ description: '渲染后字符数：整批同一模板和同一组变量渲染后的字符数，不按行变化', required: false, example: 18 })
+    @IsOptional()
+    @IsInt({ message: '渲染后字符数必须是整数' })
+    @Min(1, { message: '渲染后字符数必须大于0' })
+    renderedLength: number
+
+    @ApiProperty({
+        description: TbSmsMessageEncodingDefinition.comment,
+        enum: TbSmsMessageEncoding,
+        enumName: 'TbSmsMessageEncoding',
+        required: false,
+        example: TbSmsMessageEncoding.GSM7
+    })
+    @IsOptional()
+    @IsEnum(TbSmsMessageEncoding, { message: '编码方式格式错误' })
+    encoding: TbSmsMessageEncoding
+
+    @ApiProperty({
+        description: '单条计费条数：整批同一渲染结果按编码计算的计费条数，不是各发送记录 segments 之和',
+        required: false,
+        example: 1
+    })
+    @IsOptional()
+    @IsInt({ message: '单条计费条数必须是整数' })
+    @Min(1, { message: '单条计费条数必须大于0' })
+    billingSegments: number
+
+    @ApiProperty({
+        description: '报价快照：创建任务时锁定的报价。多国家号码放在同一对象内按区号或 MCC 分组，不建余额或统计仓',
+        type: Object,
+        required: false,
+        example: { quotes: [{ code: '86', mcc: '460', currency: 'USD', downLocal: 50000 }] }
+    })
+    @IsOptional()
+    @IsObject({ message: '报价快照必须是对象' })
+    quoteSnapshotJson: Record<string, unknown>
+
+    @ApiProperty({
+        description: '任务失败原因：任务级失败说明，号码文件格式错误写在号码文件 error_message',
+        required: false,
+        example: '号码文件尚未校验通过'
+    })
+    @IsOptional()
+    @IsString({ message: '任务失败原因必须是字符串' })
+    @MaxLength(1024, { message: '任务失败原因长度不能超过1024位' })
+    failureReason: string
 
     @ApiProperty({ description: '任务发送总数', example: 100 })
     @IsInt({ message: '任务发送总数必须是整数' })
@@ -349,6 +434,64 @@ export class TbSmsTask extends DataBaseByAdapter {
 
     @Column({ name: TbSmsTaskColumn.FILE_NAME, type: 'varchar', length: 255, nullable: true, comment: '号码文件名' })
     fileName: string
+
+    @Column({
+        name: TbSmsTaskColumn.INPUT_MODE,
+        type: 'varchar',
+        length: 32,
+        nullable: false,
+        default: TbSmsTaskInputMode.MANUAL,
+        comment: TbSmsTaskInputModeDefinition.comment
+    })
+    inputMode: TbSmsTaskInputMode
+
+    @WithJsonColumn({
+        name: TbSmsTaskColumn.VARIABLES_JSON,
+        nullable: true,
+        comment: '整批变量：同一任务共用一组模板变量，没有按行不同变量'
+    })
+    variablesJson: Record<string, unknown>
+
+    @Column({
+        name: TbSmsTaskColumn.RENDERED_LENGTH,
+        type: 'int',
+        nullable: true,
+        comment: '渲染后字符数：整批同一模板和同一组变量渲染后的字符数，不按行变化'
+    })
+    renderedLength: number
+
+    @Column({
+        name: TbSmsTaskColumn.ENCODING,
+        type: 'varchar',
+        length: 16,
+        nullable: true,
+        comment: TbSmsMessageEncodingDefinition.comment
+    })
+    encoding: TbSmsMessageEncoding
+
+    @Column({
+        name: TbSmsTaskColumn.BILLING_SEGMENTS,
+        type: 'int',
+        nullable: true,
+        comment: '单条计费条数：整批同一渲染结果按编码计算的计费条数，不是各发送记录 segments 之和；合计仍用 charge_count'
+    })
+    billingSegments: number
+
+    @WithJsonColumn({
+        name: TbSmsTaskColumn.QUOTE_SNAPSHOT_JSON,
+        nullable: true,
+        comment: '报价快照：创建任务时锁定的报价，多国家号码按区号或 MCC 分组存放，不建余额或统计仓'
+    })
+    quoteSnapshotJson: Record<string, unknown>
+
+    @Column({
+        name: TbSmsTaskColumn.FAILURE_REASON,
+        type: 'varchar',
+        length: 1024,
+        nullable: true,
+        comment: '任务失败原因：任务级失败说明，号码文件格式错误写在号码文件 error_message'
+    })
+    failureReason: string
 
     @Column({ name: TbSmsTaskColumn.TOTAL_COUNT, type: 'int', nullable: false, default: 0, comment: '任务发送总条数' })
     totalCount: number

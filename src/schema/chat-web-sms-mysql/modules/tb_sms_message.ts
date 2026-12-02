@@ -20,6 +20,8 @@ export enum TbSmsMessageColumn {
     TEMPLATE_ID = 'template_id',
     COUNTRY_KEY_ID = 'country_key_id',
     MCC = 'mcc',
+    COUNTRY_CODE = 'country_code',
+    NATIONAL_NUMBER = 'national_number',
     TO_NUMBER = 'to_number',
     CONTENT = 'content',
     ENCODING = 'encoding',
@@ -46,6 +48,12 @@ export const TbSmsMessageEncodingDefinition = defineEnumMetadata(TbSmsMessageEnc
     [TbSmsMessageEncoding.UCS2]: { label: 'UCS2', description: '包含中文、emoji 等非 GSM7 字符', type: 'warning' }
 })
 
+/**
+ * 发送状态只用这 8 个值，不包含暂停。
+ * 客户短信第一期约定名对照：PENDING_SUBMIT=pending，QUEUED=queued，SUBMIT_SUCCESS=submitted，
+ * SUBMIT_FAIL=rejected，SEND_SUCCESS=success，SEND_FAIL=failed，DELIVERED=delivered，CANCELLED=cancelled。
+ * 物理值保持既有小写，避免改写已落库记录。
+ */
 export enum TbSmsMessageSendStatus {
     PENDING = 'pending',
     QUEUED = 'queued',
@@ -141,6 +149,22 @@ export class TbSmsMessageDto extends DataBaseDto {
     @IsNotEmpty({ message: '移动国家代码必填' })
     @MaxLength(4, { message: '移动国家代码长度不能超过4位' })
     mcc: string
+
+    @ApiProperty({ description: '国家/地区国际区号：不带 + 号，与接收号码的区号部分一致', required: false, example: '86' })
+    @IsOptional()
+    @IsString({ message: '国家/地区国际区号必须是字符串' })
+    @MaxLength(10, { message: '国家/地区国际区号长度不能超过10位' })
+    countryCode: string
+
+    @ApiProperty({
+        description: '国内号码：不含国际区号。库内保存完整号码，打码只在接口层处理，这里不新增展示用打码字段',
+        required: false,
+        example: '13800138000'
+    })
+    @IsOptional()
+    @IsString({ message: '国内号码必须是字符串' })
+    @MaxLength(32, { message: '国内号码长度不能超过32位' })
+    nationalNumber: string
 
     @ApiProperty({ description: '接收号码：含国际区号，不带 + 号', example: '8613800138000' })
     @IsString({ message: '接收号码必须是字符串' })
@@ -262,6 +286,24 @@ export class TbSmsMessage extends DataBaseAdapter {
 
     @Column({ name: TbSmsMessageColumn.MCC, type: 'varchar', length: 4, nullable: false, comment: '移动国家代码' })
     mcc: string
+
+    @Column({
+        name: TbSmsMessageColumn.COUNTRY_CODE,
+        type: 'varchar',
+        length: 10,
+        nullable: true,
+        comment: '国家/地区国际区号：不带 + 号，与接收号码的区号部分一致'
+    })
+    countryCode: string
+
+    @Column({
+        name: TbSmsMessageColumn.NATIONAL_NUMBER,
+        type: 'varchar',
+        length: 32,
+        nullable: true,
+        comment: '国内号码：不含国际区号。库内保存完整号码，打码只在接口层处理，这里不新增展示用打码字段'
+    })
+    nationalNumber: string
 
     @Column({
         name: TbSmsMessageColumn.TO_NUMBER,

@@ -10,27 +10,62 @@ const GSM7_MULTI = 153
 const UCS2_SINGLE = 70
 const UCS2_MULTI = 67
 
+/** GSM 03.38 扩展字符。每个占 2 个 septet，不能按 1 个字符计。 */
+const GSM7_EXTENDED = new Set('^{}\\[~]|€')
+
 /** 短信编码：纯 GSM7 字符集为 GSM7，否则为 UCS2。 */
 export type SmsEncoding = 'GSM7' | 'UCS2'
 
 /** 按内容判断编码。含 GSM7 字符集以外的字符时使用 UCS2。 */
 export function encodingResolve(content: string): SmsEncoding {
     for (const char of content) {
-        if (!GSM7_CHARS.has(char)) return 'UCS2'
+        if (!GSM7_CHARS.has(char)) {
+            return 'UCS2'
+        }
     }
     return 'GSM7'
 }
 
+/** 计算 GSM7 septet 数。基本字符 1 个，扩展字符 ^{}\[~]|€ 每个 2 个。 */
+export function gsm7SeptetResolve(content: string): number {
+    let septets = 0
+    for (const char of content) {
+        septets += GSM7_EXTENDED.has(char) ? 2 : 1
+    }
+    return septets
+}
+
+/** 按首段和后续段计算条数。空长度是 0 条，不超过首段是 1 条。 */
+function segmentCount(length: number, single: number, multi: number): number {
+    if (length <= 0) {
+        return 0
+    }
+    if (length <= single) {
+        return 1
+    }
+    return 1 + Math.ceil((length - single) / multi)
+}
+
 /**
- * 按编码和字符数计算计费条数。
- * GSM7 单条 160、长短信每段 153；UCS2 单条 70、长短信每段 67。
+ * 按短信内容或计费长度计算计费条数。
+ * 传入内容时，GSM7 按 septet 计，扩展字符 ^{}\[~]|€ 每个 2 个；UCS2 按字符数计。
+ * 传入数字时，该数字必须已经是 GSM7 septet 数或 UCS2 字符数。
+ * GSM7 首段 160、后续 153；UCS2 首段 70、后续 67。空内容是 0 条。
  */
-export function segmentsResolve(contentLength: number, encoding: SmsEncoding): number {
-    const length = Number.isFinite(contentLength) && contentLength > 0 ? Math.floor(contentLength) : 0
+export function segmentsResolve(content: string, encoding?: SmsEncoding): number
+export function segmentsResolve(contentLength: number, encoding: SmsEncoding): number
+export function segmentsResolve(contentOrLength: string | number, encoding?: SmsEncoding): number {
+    if (typeof contentOrLength === 'string') {
+        const resolved = encoding === 'GSM7' || encoding === 'UCS2' ? encoding : encodingResolve(contentOrLength)
+        const length = resolved === 'GSM7' ? gsm7SeptetResolve(contentOrLength) : Array.from(contentOrLength).length
+        const single = resolved === 'GSM7' ? GSM7_SINGLE : UCS2_SINGLE
+        const multi = resolved === 'GSM7' ? GSM7_MULTI : UCS2_MULTI
+        return segmentCount(length, single, multi)
+    }
+    const length = Number.isFinite(contentOrLength) && contentOrLength > 0 ? Math.floor(contentOrLength) : 0
     const single = encoding === 'GSM7' ? GSM7_SINGLE : UCS2_SINGLE
     const multi = encoding === 'GSM7' ? GSM7_MULTI : UCS2_MULTI
-    if (length <= single) return 1
-    return Math.ceil(length / multi)
+    return segmentCount(length, single, multi)
 }
 
 /** 2024-01-01T00:00:00.000Z，避免时间戳占满 41 位后超出 19 位十进制。 */

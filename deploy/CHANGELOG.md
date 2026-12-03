@@ -1,5 +1,15 @@
 # Deployment changelog
 
+## 2026-12-03 — 修正短信计费条数
+
+- Affected consumers: services that upgrade to the shared package release containing `segmentsResolve` and `gsm7SeptetResolve`.
+- Change: billing segments now use the first-segment rule. GSM7 is 160 then 153 septets, UCS2 is 70 then 67 characters. Empty content is 0. GSM7 extended characters ^{}\\[~]|€ count as 2 septets. Pass message content to `segmentsResolve`; a numeric length must already be septets or UCS2 characters.
+- Machine-side operations: publish the package and upgrade consumers. No database or configuration change.
+- Verification: `yarn verify`.
+- Rollback: pin consumers to the previous package version.
+
+
+
 ## 2026-10-30 — 雪花 ID 固定为 21 位
 
 - Affected consumers: services that upgrade to the shared package release containing `snowflakeResolve`.

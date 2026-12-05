@@ -60,4 +60,17 @@ export class FeignClientSmsManager extends FeignWebClient<SmsTypes.FeignClientSm
     ): Promise<SmsTypes.SmsTaskEnqueueResult> {
         return this.dispatch('httpBaseSmsTaskEnqueue', _authorization, _input)
     }
+
+    /**把到点的报价改为已生效或已失效，并刷新发送侧报价缓存**/
+    @FeignPost('/quote/activate', {
+        operation: { summary: '供内部服务刷新短信报价状态并重建报价缓存' },
+        request: { source: 'body', type: SmsDto.SmsQuoteActivateRequestDto },
+        response: { type: SmsDto.SmsQuoteActivateResponseDto, description: '短信报价状态刷新结果' }
+    })
+    async httpBaseSmsQuoteActivate(
+        @FeignHeader('authorization') _authorization: string,
+        @FeignBody() _input: SmsTypes.SmsQuoteActivateInput
+    ): Promise<SmsTypes.SmsQuoteActivateResult> {
+        return this.dispatch('httpBaseSmsQuoteActivate', _authorization, _input)
+    }
 }

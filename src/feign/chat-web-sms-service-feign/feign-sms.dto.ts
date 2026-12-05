@@ -49,3 +49,18 @@ export class SmsTaskEnqueueResponseDto {
     @ApiProperty({ description: '跳过或推送失败的任务数', example: 1 })
     skipped: number
 }
+
+/** 刷新短信报价状态的服务间请求。请求体可为空。 */
+export class SmsQuoteActivateRequestDto {}
+
+/** 刷新短信报价状态的服务间响应。 */
+export class SmsQuoteActivateResponseDto {
+    @ApiProperty({ description: '本次改为已生效的报价数', example: 3 })
+    activated: number
+
+    @ApiProperty({ description: '本次改为已失效的报价数', example: 1 })
+    expired: number
+
+    @ApiProperty({ description: '写入 Redis 的现行报价字段数', example: 6 })
+    cached: number
+}

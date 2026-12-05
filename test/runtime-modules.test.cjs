@@ -699,6 +699,21 @@ test('shared Redis reads the nested Nacos redis node and enforces the service in
     )
 })
 
+test('shared Redis eval requires a script and the keys it accesses', async () => {
+    const calls = []
+    const service = new RedisService(config({ redis: { host: '127.0.0.1', port: 6379, database: 0 } }), { database: 0 })
+    service.client = {
+        async eval(script, options) {
+            calls.push({ script, options })
+            return 1
+        }
+    }
+    assert.equal(await service.eval('return 1', ['chat-web-sms:quote:rate'], ['11:up:460', 30000]), 1)
+    assert.deepEqual(calls, [{ script: 'return 1', options: { keys: ['chat-web-sms:quote:rate'], arguments: ['11:up:460', '30000'] } }])
+    await assert.rejects(() => service.eval('   ', ['chat-web-sms:quote:rate']), /脚本不能为空/)
+    await assert.rejects(() => service.eval('return 1', []), /至少要声明一个键/)
+})
+
 test('RedisModule injects its runtime options through forRoot', () => {
     const module = RedisModule.forRoot({ database: 1 })
     const provider = module.providers.find(candidate => candidate.provide === REDIS_RUNTIME_OPTIONS)

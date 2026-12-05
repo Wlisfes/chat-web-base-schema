@@ -187,6 +187,20 @@ export class RedisService implements OnApplicationBootstrap, OnApplicationShutdo
         await this.getClient().hDel(key, field)
     }
 
+    /**
+     * 在 Redis 服务端执行 Lua 脚本，读写同一批键时不会被其他命令插入。
+     * keys 必须覆盖脚本访问的全部键，ARGV 只放值，不能把键名放进 arguments。
+     */
+    async eval(script: string, keys: string[], args: Array<string | number> = []): Promise<unknown> {
+        if (!script.trim()) {
+            throw new Error('Redis eval 脚本不能为空')
+        }
+        if (keys.length === 0) {
+            throw new Error('Redis eval 至少要声明一个键')
+        }
+        return this.getClient().eval(script, { keys, arguments: args.map(value => String(value)) })
+    }
+
     async rotate(oldKey: string, newKey: string, seconds: number, value: string): Promise<void> {
         await this.getClient().multi().setEx(newKey, seconds, value).del(oldKey).exec()
     }

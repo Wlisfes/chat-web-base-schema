@@ -25,6 +25,6 @@ export interface FeignClientSmsImplementation {
     httpBaseSmsColumnAppResolver(authorization: string, input: SmsColumnAppResolverInput): Promise<SmsAppSummary[]>
     /**扫描进入发送窗口的待发送任务并推入短信任务队列**/
     httpBaseSmsTaskEnqueue(authorization: string, input: SmsTaskEnqueueInput): Promise<SmsTaskEnqueueResult>
-    /**把到点的报价改为已生效或已失效，并刷新发送侧报价缓存**/
+    /**把到点的报价改为已生效或已失效，并增量刷新发送侧报价缓存**/
     httpBaseSmsQuoteActivate(authorization: string, input: SmsQuoteActivateInput): Promise<SmsQuoteActivateResult>
 }

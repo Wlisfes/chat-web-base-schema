@@ -12,6 +12,10 @@ export type SmsColumnAppResolverInput = SmsDto.SmsColumnAppResolverRequestDto
 export type SmsTaskEnqueueResult = SmsDto.SmsTaskEnqueueResponseDto
 /**扫描并推送短信任务的请求入参。*/
 export type SmsTaskEnqueueInput = SmsDto.SmsTaskEnqueueRequestDto
+/**刷新短信报价状态的结果。*/
+export type SmsQuoteActivateResult = SmsDto.SmsQuoteActivateResponseDto
+/**刷新短信报价状态的请求入参。*/
+export type SmsQuoteActivateInput = SmsDto.SmsQuoteActivateRequestDto
 
 /** SMS 服务 Feign 服务端实现必须满足的接口。 */
 export interface FeignClientSmsImplementation {
@@ -21,4 +25,6 @@ export interface FeignClientSmsImplementation {
     httpBaseSmsColumnAppResolver(authorization: string, input: SmsColumnAppResolverInput): Promise<SmsAppSummary[]>
     /**扫描进入发送窗口的待发送任务并推入短信任务队列**/
     httpBaseSmsTaskEnqueue(authorization: string, input: SmsTaskEnqueueInput): Promise<SmsTaskEnqueueResult>
+    /**把到点的报价改为已生效或已失效，并刷新发送侧报价缓存**/
+    httpBaseSmsQuoteActivate(authorization: string, input: SmsQuoteActivateInput): Promise<SmsQuoteActivateResult>
 }

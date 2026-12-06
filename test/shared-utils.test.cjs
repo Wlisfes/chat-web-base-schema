@@ -19,7 +19,9 @@ const {
     toTreeList,
     generateUid,
     resolvePublicRequestUrl,
-    resolveRequestId
+    resolveRequestId,
+    parseExcelSheet,
+    writeExcelSheet
 } = require('../dist/src/utils')
 const { EnumOptionDto, EnumsResponseDto, ListResponseDto, PageListResponseDto, PageResponseDataDto } = require('../dist/src/decorator')
 const { BigintNumberTransformer, DataBaseDto, VagueDto, fetchVagueKeyword, fetchVagueNumberKeyword } = require('../dist/src/utils')
@@ -257,6 +259,20 @@ test('通用模糊搜索 DTO 不进入基础表 DTO，只用于查询入参', ()
     assert.equal(validateSync(plainToInstance(VagueDto, { vague: '8613' })).length, 0)
     assert.equal(validateSync(plainToInstance(VagueDto, { vague: 123 })).length, 1)
     assert.equal(validateSync(plainToInstance(VagueDto, { vague: 'a'.repeat(65) })).length, 1)
+})
+
+test('Excel 按列序号解析并可以再写回表格', async () => {
+    const buffer = await writeExcelSheet([{ number: '13800138000' }], {
+        columns: [{ header: '号码', key: 'number', width: 20 }]
+    })
+    const parsed = await parseExcelSheet(buffer)
+
+    assert.equal(parsed.header, true)
+    assert.equal(parsed.total, 2)
+    assert.equal(parsed.list[0].COLUMN_1, '号码')
+    assert.equal(parsed.list[1].COLUMN_1, '13800138000')
+    assert.equal((await parseExcelSheet(buffer, 1)).list.length, 1)
+    await assert.rejects(() => parseExcelSheet(Buffer.from('not-xlsx')), /文件解析失败/)
 })
 
 test('模糊搜索关键词去空白，号码关键词再去掉开头的 + 号', () => {

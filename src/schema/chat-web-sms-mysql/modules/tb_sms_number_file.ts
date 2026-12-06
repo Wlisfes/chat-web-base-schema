@@ -6,6 +6,7 @@ import { DataBaseByAdapter, DataBaseByDto, defineEnumMetadata } from '@/utils'
 export enum TbSmsNumberFileColumn {
     KEY_ID = 'key_id',
     USER_KEY_ID = 'user_key_id',
+    FILE_ID = 'file_id',
     FILE_NAME = 'file_name',
     FILE_KEY = 'file_key',
     FILE_SIZE = 'file_size',
@@ -44,6 +45,12 @@ export class TbSmsNumberFileDto extends DataBaseByDto {
     @Min(1, { message: '客户主键必须大于0' })
     userKeyId: number
 
+    @ApiProperty({ description: '号码文件ID，固定16位字母数字，由服务端生成', example: 'V0o57nDC6fqg01wV' })
+    @IsString({ message: '号码文件ID必须是字符串' })
+    @IsNotEmpty({ message: '号码文件ID必填' })
+    @MaxLength(16, { message: '号码文件ID长度不能超过16位' })
+    fileId: string
+
     @ApiProperty({ description: '号码文件名', example: 'numbers.csv' })
     @IsString({ message: '号码文件名必须是字符串' })
     @IsNotEmpty({ message: '号码文件名必填' })
@@ -52,7 +59,7 @@ export class TbSmsNumberFileDto extends DataBaseByDto {
 
     @ApiProperty({
         description: '号码文件对象键：文件内容不进数据库，与任务 file_key 使用同一键',
-        example: 'sms/number-file/20261203/numbers.csv'
+        example: 'sms/sheet/20261203/numbers.csv'
     })
     @IsString({ message: '号码文件对象键必须是字符串' })
     @IsNotEmpty({ message: '号码文件对象键必填' })
@@ -104,6 +111,7 @@ export class TbSmsNumberFileDto extends DataBaseByDto {
     errorMessage: string
 }
 
+@Index('uk_tb_sms_number_file_file_id', ['fileId'], { unique: true })
 @Index('uk_tb_sms_number_file_file_key', ['fileKey'], { unique: true })
 @Index('idx_tb_sms_number_file_user_create_time', ['userKeyId', 'createTime'])
 @Index('idx_tb_sms_number_file_status', ['status'])
@@ -116,6 +124,15 @@ export class TbSmsNumberFile extends DataBaseByAdapter {
         comment: 'CRM 客户主键：由服务端从 token 写入，不由调用方传入'
     })
     userKeyId: number
+
+    @Column({
+        name: TbSmsNumberFileColumn.FILE_ID,
+        type: 'varchar',
+        length: 16,
+        nullable: false,
+        comment: '号码文件ID：固定16位字母数字，由服务端生成，不是对象键'
+    })
+    fileId: string
 
     @Column({ name: TbSmsNumberFileColumn.FILE_NAME, type: 'varchar', length: 255, nullable: false, comment: '号码文件名' })
     fileName: string

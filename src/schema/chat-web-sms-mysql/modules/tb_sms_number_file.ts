@@ -45,10 +45,10 @@ export class TbSmsNumberFileDto extends DataBaseByDto {
     @Min(1, { message: '客户主键必须大于0' })
     userKeyId: number
 
-    @ApiProperty({ description: '号码文件ID，固定16位字母数字，由服务端生成', example: 'V0o57nDC6fqg01wV' })
+    @ApiProperty({ description: '号码文件ID，取对象键末尾的 UUID', example: '680b5a6e-6054-42ea-a3f7-e9032630471b' })
     @IsString({ message: '号码文件ID必须是字符串' })
     @IsNotEmpty({ message: '号码文件ID必填' })
-    @MaxLength(16, { message: '号码文件ID长度不能超过16位' })
+    @MaxLength(36, { message: '号码文件ID长度不能超过36位' })
     fileId: string
 
     @ApiProperty({ description: '号码文件名', example: 'numbers.csv' })
@@ -128,9 +128,9 @@ export class TbSmsNumberFile extends DataBaseByAdapter {
     @Column({
         name: TbSmsNumberFileColumn.FILE_ID,
         type: 'varchar',
-        length: 16,
+        length: 36,
         nullable: false,
-        comment: '号码文件ID：固定16位字母数字，由服务端生成，不是对象键'
+        comment: '号码文件ID：对象键末尾的 UUID，不是表主键'
     })
     fileId: string
 

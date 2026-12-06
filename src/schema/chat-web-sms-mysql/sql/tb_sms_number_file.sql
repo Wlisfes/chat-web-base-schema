@@ -1,7 +1,7 @@
 CREATE TABLE IF NOT EXISTS `tb_sms_number_file` (
     `key_id` int NOT NULL AUTO_INCREMENT COMMENT '表主键',
     `user_key_id` int NOT NULL COMMENT 'CRM 客户主键：由服务端从 token 写入，不由调用方传入',
-    `file_id` varchar(16) NOT NULL COMMENT '号码文件ID：固定16位字母数字，由服务端生成，不是对象键',
+    `file_id` varchar(36) NOT NULL COMMENT '号码文件ID：对象键末尾的 UUID，不是表主键',
     `file_name` varchar(255) NOT NULL COMMENT '号码文件名',
     `file_key` varchar(128) NOT NULL COMMENT '号码文件对象键：文件内容不进数据库，与任务 file_key 使用同一键',
     `file_size` int NOT NULL COMMENT '文件字节数',

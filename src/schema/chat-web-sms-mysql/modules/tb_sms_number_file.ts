@@ -52,7 +52,7 @@ export class TbSmsNumberFileDto extends DataBaseByDto {
 
     @ApiProperty({
         description: '号码文件对象键：文件内容不进数据库，与任务 file_key 使用同一键',
-        example: 'sms/number-file/20261203/numbers.csv'
+        example: 'sms/sheet/20261203/numbers.csv'
     })
     @IsString({ message: '号码文件对象键必须是字符串' })
     @IsNotEmpty({ message: '号码文件对象键必填' })

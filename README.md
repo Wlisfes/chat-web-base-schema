@@ -100,6 +100,19 @@ import { ReadableConsoleLogger, createRequestLoggingMiddleware } from '@wlisfes/
 
 These helpers must not be copied into a service-level `src/common` directory.
 
+### SendMock 业务元数据签名
+
+短信、邮件和 WhatsApp 等发送通道统一从工具子路径导入发送端签名与回调验签方法，不再在业务服务中各自维护算法实现：
+
+```ts
+import { signSendmockMetadata, verifySendmockMetadata } from '@wlisfes/chat-web-base-schema/utils'
+
+const metadata = signSendmockMetadata({ msgId: '123456', msgKeyId: 789, channel: 'sandbox' }, metadataSecret)
+const isTrusted = verifySendmockMetadata(receivedMetadata, metadataSecret)
+```
+
+签名与验签使用相同密钥和版本化规则，覆盖除顶层 `signature` 外的全部 JSON 业务字段。发送端传入的 metadata 不包含 JSON 可序列化业务字段时抛出错误；验签遇到字段篡改、错误密钥或非法值时返回 `false`。共享方法只验证来源与完整性，不代替各通道的字段校验和业务幂等处理。
+
 分页接口统一使用 `PageDto`（`page`、`size`）作为请求 DTO，默认第 1 页、每页
 50 条，单次最多 100 条；响应数据统一返回 `page`、`size`、`total` 和 `list`。
 `SizePageDto` 仅作为已发布版本的兼容别名，新接口应优先使用 `PageDto`。

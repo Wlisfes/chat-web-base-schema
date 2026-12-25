@@ -1,5 +1,13 @@
 # Deployment changelog
 
+## 2026-12-26 — Storage 文件表新增来源服务字段
+
+- Affected consumers: 升级到包含 `source` 字段的共享包版本的 storage 服务；已有 storage 库需执行增量 SQL。
+- Change: `tb_storage_file` 新增 `source` 字段（记录文件由哪个服务的接口存入）与 `source/create_time` 索引；`StoragePresignRequestDto` 新增可选 `fileName`、`fileSize`、`source`，`uploadStorageBuffer` 自动传 `fileSize` 并透传 `fileName`、`source`。
+- Machine-side operations: 在 storage 测试库执行 `src/schema/chat-web-storage-mysql/sql/changes/20261226010000__tb_storage_file__add_source.sql`。
+- Verification: `yarn verify`；storage 服务升级包版本后运行 `yarn test`。
+- Rollback: 回退共享包版本；新增字段可空，不影响旧数据读写。
+
 ## 2026-12-26 — 新增 Storage 存储文件表 Schema
 
 - Affected consumers: 升级到包含 `chat-web-storage-mysql` 导出与 `TbStorageFile` 实体的共享包版本的 storage 服务（本地开发库需执行 `tb_storage_file` 建表 SQL）。

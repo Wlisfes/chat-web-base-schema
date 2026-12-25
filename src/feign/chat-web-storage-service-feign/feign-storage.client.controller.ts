@@ -44,7 +44,10 @@ export class FeignClientStorageManager extends FeignWebClient<StorageTypes.Feign
         const presigned = await this.httpBaseStoragePresignUpload(authorization, {
             key,
             contentType: input.contentType,
-            expiresIn: input.expiresIn
+            expiresIn: input.expiresIn,
+            fileName: input.fileName,
+            fileSize: input.buffer.byteLength,
+            source: input.source
         })
         const upload = await fetch(presigned.url, {
             method: presigned.method,

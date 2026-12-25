@@ -113,6 +113,37 @@ export class StorageListObjectResponseDto {
 
 /** 生成预签名地址请求。 */
 export class StoragePresignRequestDto extends StorageObjectKeyRequestDto {
+    @ApiProperty({
+        description: '上传文件原始文件名；写入 storage 文件表，不参与对象键；下载预签名忽略',
+        required: false,
+        example: 'numbers.xlsx'
+    })
+    @IsOptional()
+    @IsString({ message: '文件名必须是字符串' })
+    @MaxLength(255, { message: '文件名长度不能超过255位' })
+    fileName?: string
+
+    @ApiProperty({
+        description: '上传文件字节数；写入 storage 文件表；下载预签名忽略',
+        required: false,
+        example: 20480
+    })
+    @IsOptional()
+    @Type(() => Number)
+    @IsInt({ message: '文件字节数必须是整数' })
+    @Min(0, { message: '文件字节数不能小于0' })
+    fileSize?: number
+
+    @ApiProperty({
+        description: '来源服务：记录文件由哪个服务的接口存入，写入 storage 文件表；如 chat-web-sms-service；下载预签名忽略',
+        required: false,
+        example: 'chat-web-sms-service'
+    })
+    @IsOptional()
+    @IsString({ message: '来源服务必须是字符串' })
+    @MaxLength(64, { message: '来源服务长度不能超过64位' })
+    source?: string
+
     @ApiProperty({ description: '有效秒数；不传默认 900，最大 86400', required: false, example: 900 })
     @IsOptional()
     @Type(() => Number)

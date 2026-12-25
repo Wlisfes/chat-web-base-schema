@@ -10,6 +10,7 @@ export enum TbStorageFileColumn {
     FILE_KEY = 'file_key',
     FILE_SIZE = 'file_size',
     BUCKET = 'bucket',
+    SOURCE = 'source',
     CREATE_BY = 'create_by',
     MODIFY_BY = 'modify_by',
     CREATE_TIME = 'create_time',
@@ -52,11 +53,22 @@ export class TbStorageFileDto extends DataBaseByDto {
     @IsNotEmpty({ message: '存储桶必填' })
     @MaxLength(64, { message: '存储桶长度不能超过64位' })
     bucket: string
+
+    @ApiProperty({
+        description: '来源服务：记录文件由哪个服务的接口存入；未传时为空',
+        required: false,
+        example: 'chat-web-sms-service'
+    })
+    @IsOptional()
+    @IsString({ message: '来源服务必须是字符串' })
+    @MaxLength(64, { message: '来源服务长度不能超过64位' })
+    source: string
 }
 
 @Index('uk_tb_storage_file_file_id', ['fileId'], { unique: true })
 @Index('uk_tb_storage_file_file_key', ['fileKey'], { unique: true })
 @Index('idx_tb_storage_file_bucket_create_time', ['bucket', 'createTime'])
+@Index('idx_tb_storage_file_source_create_time', ['source', 'createTime'])
 @Entity({ name: 'tb_storage_file', comment: 'Storage 存储文件表' })
 export class TbStorageFile extends DataBaseByAdapter {
     @Column({
@@ -102,4 +114,13 @@ export class TbStorageFile extends DataBaseByAdapter {
         comment: '存储桶'
     })
     bucket: string
+
+    @Column({
+        name: TbStorageFileColumn.SOURCE,
+        type: 'varchar',
+        length: 64,
+        nullable: true,
+        comment: '来源服务：记录文件由哪个服务的接口存入'
+    })
+    source: string
 }

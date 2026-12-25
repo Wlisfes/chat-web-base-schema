@@ -1,4 +1,5 @@
 import { BadGatewayException } from '@nestjs/common'
+import { randomUUID } from 'node:crypto'
 import { ConfigService } from '@nestjs/config'
 import { FeignBody, FeignClient, FeignHeader, FeignPost } from '../feign.decorator'
 import { FeignWebClient } from '../feign.web.client'
@@ -25,18 +26,23 @@ export class FeignClientStorageManager extends FeignWebClient<StorageTypes.Feign
     }
 
     /**
-     * 上传对象（推荐统一入口）：先申请预签名地址，再把内容直传 Garage。
+     * 上传对象（推荐统一入口）：按目录生成对象键后申请预签名地址，把内容直传 Garage，再签一次临时下载地址。
      *
      * 控制面走 Feign（仅几百字节 JSON），文件原文由调用方一次性 PUT 到 Garage，
      * 不经网关与存储服务中转，避免 Base64 体积膨胀和逐跳内存复制。
+     * 对象键为「目录/随机 UUID」，文件 ID 即该 UUID；文件名不进入对象键。
+     * fileUrl 是临时下载签名地址，只用于即时返回前端，不要落库。
      * 直传失败时抛 BadGatewayException；对象未写入，无需清理。
      */
     public async uploadStorageBuffer(
         authorization: string,
         input: StorageTypes.StorageUploadBufferInput
-    ): Promise<StorageTypes.StorageObject> {
+    ): Promise<StorageTypes.StorageUploadedObject> {
+        const directory = input.directory?.trim().replace(/^\/+|\/+$/g, '')
+        const fileId = randomUUID()
+        const key = directory ? `${directory}/${fileId}` : fileId
         const presigned = await this.httpBaseStoragePresignUpload(authorization, {
-            key: input.key,
+            key,
             contentType: input.contentType,
             expiresIn: input.expiresIn
         })
@@ -49,12 +55,16 @@ export class FeignClientStorageManager extends FeignWebClient<StorageTypes.Feign
         if (!upload.ok) {
             throw new BadGatewayException(`对象直传 Garage 失败：HTTP ${upload.status}`)
         }
+        const download = await this.httpBaseStoragePresignDownload(authorization, { key: presigned.key })
         return {
+            id: fileId,
             key: presigned.key,
             size: input.buffer.byteLength,
             contentType: input.contentType ?? 'application/octet-stream',
             etag: upload.headers.get('etag')?.replace(/^"|"$/g, '') ?? '',
-            lastModified: new Date().toISOString()
+            lastModified: new Date().toISOString(),
+            fileUrl: download.url,
+            fileUrlExpiresAt: download.expiresAt
         }
     }
 

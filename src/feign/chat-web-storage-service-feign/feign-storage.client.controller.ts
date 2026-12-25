@@ -1,3 +1,4 @@
+import { BadGatewayException } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { FeignBody, FeignClient, FeignHeader, FeignPost } from '../feign.decorator'
 import { FeignWebClient } from '../feign.web.client'
@@ -23,17 +24,38 @@ export class FeignClientStorageManager extends FeignWebClient<StorageTypes.Feign
         super(service, configService)
     }
 
-    /**经存储服务中转上传对象，内容以 Base64 传递**/
-    @FeignPost('/object/put', {
-        operation: { summary: '供内部服务经存储服务上传对象' },
-        request: { source: 'body', type: StorageDto.StoragePutObjectRequestDto },
-        response: { type: StorageDto.StorageObjectResponseDto, description: '上传后的对象元数据' }
-    })
-    async httpBaseStoragePutObject(
-        @FeignHeader('authorization') _authorization: string,
-        @FeignBody() _input: StorageTypes.StoragePutObjectInput
+    /**
+     * 上传对象（推荐统一入口）：先申请预签名地址，再把内容直传 Garage。
+     *
+     * 控制面走 Feign（仅几百字节 JSON），文件原文由调用方一次性 PUT 到 Garage，
+     * 不经网关与存储服务中转，避免 Base64 体积膨胀和逐跳内存复制。
+     * 直传失败时抛 BadGatewayException；对象未写入，无需清理。
+     */
+    public async uploadStorageBuffer(
+        authorization: string,
+        input: StorageTypes.StorageUploadBufferInput
     ): Promise<StorageTypes.StorageObject> {
-        return this.dispatch('httpBaseStoragePutObject', _authorization, _input)
+        const presigned = await this.httpBaseStoragePresignUpload(authorization, {
+            key: input.key,
+            contentType: input.contentType,
+            expiresIn: input.expiresIn
+        })
+        const upload = await fetch(presigned.url, {
+            method: presigned.method,
+            headers: presigned.headers,
+            // fetch 的 BodyInit 不含 Buffer，包装为 Uint8Array 以同时满足 DOM 与 undici 类型。
+            body: new Uint8Array(input.buffer)
+        })
+        if (!upload.ok) {
+            throw new BadGatewayException(`对象直传 Garage 失败：HTTP ${upload.status}`)
+        }
+        return {
+            key: presigned.key,
+            size: input.buffer.byteLength,
+            contentType: input.contentType ?? 'application/octet-stream',
+            etag: upload.headers.get('etag')?.replace(/^"|"$/g, '') ?? '',
+            lastModified: new Date().toISOString()
+        }
     }
 
     /**查询对象元数据**/

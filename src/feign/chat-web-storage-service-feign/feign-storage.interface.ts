@@ -4,14 +4,21 @@ import type * as StorageDto from './feign-storage.dto'
 export type StorageObject = StorageDto.StorageObjectResponseDto
 /**预签名直传上传对象的入参：内容以 Buffer 提供，直传 Garage，不经服务中转。*/
 export interface StorageUploadBufferInput {
-    /**对象键*/
-    key: string
+    /**对象目录前缀，由存储层拼上随机 UUID 生成对象键；不传使用桶根目录*/
+    directory?: string
     /**文件内容*/
     buffer: Buffer
     /**对象内容类型；不传默认 application/octet-stream*/
     contentType?: string
     /**预签名地址有效秒数；不传默认 900*/
     expiresIn?: number
+}
+/**直传上传结果：对象元数据 + 临时下载地址。*/
+export interface StorageUploadedObject extends StorageObject {
+    /**临时下载预签名地址，默认 900 秒过期，只用于即时返回前端，不能落库*/
+    fileUrl: string
+    /**下载地址过期时间（ISO 8601）*/
+    fileUrlExpiresAt: string
 }
 /**查询、下载和删除对象共用的请求入参。*/
 export type StorageObjectKeyInput = StorageDto.StorageObjectKeyRequestDto

@@ -8,10 +8,14 @@ export interface StorageUploadBufferInput {
     directory?: string
     /**文件内容*/
     buffer: Buffer
+    /**原始文件名；写入 storage 文件表；不传时记录为空*/
+    fileName?: string
     /**对象内容类型；不传默认 application/octet-stream*/
     contentType?: string
     /**预签名地址有效秒数；不传默认 900*/
     expiresIn?: number
+    /**来源服务：记录文件由哪个服务的接口存入；不传记为空*/
+    source?: string
 }
 /**直传上传结果：对象元数据 + 临时下载地址。*/
 export interface StorageUploadedObject extends StorageObject {

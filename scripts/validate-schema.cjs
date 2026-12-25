@@ -9,6 +9,7 @@ const srmSchema = require('../dist/src/schema/chat-web-srm-mysql')
 const skylineSchema = require('../dist/src/schema/chat-web-skyline-mysql')
 const taskSchema = require('../dist/src/schema/chat-web-task-mysql')
 const smsSchema = require('../dist/src/schema/chat-web-sms-mysql')
+const storageSchema = require('../dist/src/schema/chat-web-storage-mysql')
 const { DataBaseAdapter, DataBaseByAdapter } = require('../dist/src/utils')
 
 function sorted(values) {
@@ -135,6 +136,10 @@ validateColumnEnumUsage(taskServiceRoot)
 const smsServiceRoot = resolve(__dirname, '../src/schema/chat-web-sms-mysql')
 validateServiceFiles(smsServiceRoot)
 validateColumnEnumUsage(smsServiceRoot)
+
+const storageServiceRoot = resolve(__dirname, '../src/schema/chat-web-storage-mysql')
+validateServiceFiles(storageServiceRoot)
+validateColumnEnumUsage(storageServiceRoot)
 
 validateTable({
     entity: financeSchema.TbFinanceBrand,
@@ -349,6 +354,13 @@ validateTable({
         srmSchema.TbSrmSimbankMessageEncodingDefinition.comment,
         srmSchema.TbSrmSimbankMessageSendStatusDefinition.comment
     ]
+})
+
+validateTable({
+    entity: storageSchema.TbStorageFile,
+    dto: storageSchema.TbStorageFileDto,
+    columns: storageSchema.TbStorageFileColumn,
+    sqlPath: resolve(storageServiceRoot, 'sql/tb_storage_file.sql')
 })
 
 validateTable({

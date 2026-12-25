@@ -1,5 +1,13 @@
 # Deployment changelog
 
+## 2026-12-26 — 新增 Storage 存储文件表 Schema
+
+- Affected consumers: 升级到包含 `chat-web-storage-mysql` 导出与 `TbStorageFile` 实体的共享包版本的 storage 服务（本地开发库需执行 `tb_storage_file` 建表 SQL）。
+- Change: 新增 `tb_storage_file` 表（file_id、file_name、file_key、file_size、bucket、create_by、create_time 等字段），随包发布 `src/schema/chat-web-storage-mysql/modules/tb_storage_file.ts` 实体、DTO 与建表/增量 SQL；`validate-schema` 增加 storage 表校验。
+- Machine-side operations: 在 storage 测试库执行 `src/schema/chat-web-storage-mysql/sql/changes/20261226004000__tb_storage_file__create.sql`；Nacos `chat-web-storage-service*.yaml` 需要新增 `database.chat-web-storage` 连接配置。
+- Verification: `yarn verify`；storage 服务升级包版本后运行 `yarn test` 并访问 `/health/ready` 确认数据库连接。
+- Rollback: 将消费服务回退到上一版共享包；表为新增表，不影响旧数据结构。
+
 ## 2026-12-03 — 修正短信计费条数
 
 - Affected consumers: services that upgrade to the shared package release containing `segmentsResolve` and `gsm7SeptetResolve`.

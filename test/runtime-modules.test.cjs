@@ -22,6 +22,7 @@ const {
     FeignClientFactory,
     FeignClientFinanceManager,
     FeignClientSkylineManager,
+    FeignClientStorageManager,
     FeignWebClient,
     getFeignClientOptions,
     resolveFeignServiceAuthorization
@@ -37,6 +38,7 @@ test('Feign 公共入口仅导出正式 Manager 命名', () => {
     assert.equal(typeof feign.FeignClientFinanceManager, 'function')
     assert.equal(typeof feign.FeignClientCrmManager, 'function')
     assert.equal(typeof feign.FeignClientSkylineManager, 'function')
+    assert.equal(typeof feign.FeignClientStorageManager, 'function')
 })
 
 function config(initial = {}) {
@@ -484,12 +486,37 @@ test('业务 Feign 客户端统一读取 Gateway 地址和超时并在启动时�
     )
     configured.create(FeignClientSkylineManager)
     configured.create(FeignClientFinanceManager)
+    configured.create(FeignClientStorageManager)
     assert.doesNotThrow(() => configured.onApplicationBootstrap())
     assert.equal(getFeignClientOptions(FeignClientFinanceManager).baseUrlConfigKey, 'gateway.feign.url')
     assert.equal(getFeignClientOptions(FeignClientCrmManager).baseUrlConfigKey, 'gateway.feign.url')
     assert.equal(getFeignClientOptions(FeignClientSkylineManager).baseUrlConfigKey, 'gateway.feign.url')
+    assert.equal(getFeignClientOptions(FeignClientStorageManager).baseUrlConfigKey, 'gateway.feign.url')
     assert.equal(getFeignClientOptions(FeignClientSkylineManager).timeoutConfigKey, 'gateway.feign.timeout')
     assert.equal(getFeignClientOptions(FeignClientFinanceManager).timeoutConfigKey, 'gateway.feign.timeout')
+    assert.equal(getFeignClientOptions(FeignClientStorageManager).timeoutConfigKey, 'gateway.feign.timeout')
+})
+
+test('提交到 Gateway 的 Storage Feign 接口保留 /feign/storage 前缀并传递对象键请求体', async () => {
+    let request
+    const factory = new FeignClientFactory(
+        config({ gateway: { feign: { url: 'http://gateway.internal:5000', timeout: 5000 } } }),
+        async (url, init) => {
+            request = { url: String(url), init }
+            return new Response(JSON.stringify({ data: { key: 'sms/sheet/1.bin', deleted: true }, code: 200, message: '成功' }), {
+                status: 200,
+                headers: { 'content-type': 'application/json' }
+            })
+        }
+    )
+    const service = factory.create(FeignClientStorageManager)
+    const result = await service.httpBaseStorageObjectDelete('Bearer service-token', { key: 'sms/sheet/1.bin' })
+    assert.equal(request.url, 'http://gateway.internal:5000/feign/storage/object/delete')
+    assert.equal(request.init.method, 'POST')
+    assert.equal(request.init.headers.get('authorization'), 'Bearer service-token')
+    assert.equal(request.init.headers.get('content-type'), 'application/json')
+    assert.equal(request.init.body, JSON.stringify({ key: 'sms/sheet/1.bin' }))
+    assert.deepEqual(result, { key: 'sms/sheet/1.bin', deleted: true })
 })
 
 test('shared Feign finance client triggers server-owned currency exchange synchronization', async () => {

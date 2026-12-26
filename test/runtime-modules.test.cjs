@@ -497,6 +497,35 @@ test('业务 Feign 客户端统一读取 Gateway 地址和超时并在启动时�
     assert.equal(getFeignClientOptions(FeignClientStorageManager).timeoutConfigKey, 'gateway.feign.timeout')
 })
 
+test('Feign 二进制响应直接返回原始字节，不按 JSON 外壳解析', async () => {
+    const schema = require('../dist/src/feign')
+    const payload = Buffer.from('号码,13800138000\n')
+    const factory = new FeignClientFactory(
+        config({ gateway: { feign: { url: 'http://gateway.internal:5000', timeout: 5000 } } }),
+        async () => new Response(payload, { status: 200, headers: { 'content-type': 'application/octet-stream' } })
+    )
+    const result = await factory.create(FeignClientStorageManager).httpBaseStorageObjectDownload('Bearer service-token', {
+        key: 'sms/sheet/1.bin'
+    })
+    assert.ok(Buffer.isBuffer(result))
+    assert.deepEqual(result, payload)
+})
+
+test('Feign 二进制响应失败时按 JSON 错误体抛出异常', async () => {
+    const factory = new FeignClientFactory(
+        config({ gateway: { feign: { url: 'http://gateway.internal:5000', timeout: 5000 } } }),
+        async () =>
+            new Response(JSON.stringify({ code: 404, message: '对象不存在' }), {
+                status: 404,
+                headers: { 'content-type': 'application/json' }
+            })
+    )
+    await assert.rejects(
+        () => factory.create(FeignClientStorageManager).httpBaseStorageObjectDownload('Bearer service-token', { key: 'sms/sheet/x' }),
+        /对象不存在/
+    )
+})
+
 test('提交到 Gateway 的 Storage Feign 接口保留 /feign/storage 前缀并传递对象键请求体', async () => {
     let request
     const factory = new FeignClientFactory(

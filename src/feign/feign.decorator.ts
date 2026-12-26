@@ -127,6 +127,18 @@ export function FeignHeader(name: string): ParameterDecorator {
     return parameter('header', name)
 }
 
+/**
+ * 将 Feign 方法声明为二进制响应。
+ *
+ * 调用端收到内容不按 JSON 解析，直接返回原始字节；服务端需用 @Res() 输出原始流，
+ * 并保持 HttpStatus.Ok。该方法必须与 FeignGet/FeignPost 一起使用。
+ */
+export function FeignBinaryResponse(): MethodDecorator {
+    return (target, propertyKey) => {
+        methodDefinition(target, propertyKey).responseType = 'binary'
+    }
+}
+
 /** 获取客户端级 Feign 配置。 */
 export function getFeignClientOptions<TClient extends object>(
     client: FeignTypes.FeignClientConstructor<TClient>

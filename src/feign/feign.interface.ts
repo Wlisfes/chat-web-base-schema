@@ -27,7 +27,12 @@ export interface FeignMethodOptions {
     method: FeignHttpMethod
     /** 以 `/` 开头的服务端相对路径。 */
     path: string
+    /** 响应体类型：默认 json 按统一响应外壳解析；binary 直接返回原始字节，不经过 JSON 外壳。 */
+    responseType?: FeignResponseType
 }
+
+/** Feign 响应体的解析方式。 */
+export type FeignResponseType = 'json' | 'binary'
 
 /** Feign 方法参数的绑定类型。 */
 export type FeignParameterKind = 'body' | 'header' | 'query'

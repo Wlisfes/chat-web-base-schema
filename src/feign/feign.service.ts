@@ -84,13 +84,14 @@ export class FeignClientFactory implements OnApplicationBootstrap {
             // 网络错误、连接失败和超时统一转换为上游服务不可用。
             throw new ServiceUnavailableException(`${options.name}暂不可用`)
         }
-        let envelope: FeignTypes.FeignApiEnvelope
-        try {
-            envelope = (await response.json()) as FeignTypes.FeignApiEnvelope
-        } catch {
-            // 上游返回非 JSON 内容时无法按统一协议解析。
-            throw new BadGatewayException(`${options.name}返回了无效响应`)
+        // 二进制响应不包统一 JSON 外壳：成功时直接返回原始字节，失败时仍按 JSON 错误体解析。
+        if (definition.responseType === 'binary') {
+            if (response.ok) {
+                return Buffer.from(await response.arrayBuffer())
+            }
+            return await this.throwBinaryResponseError(response, options)
         }
+        const envelope = await this.parseEnvelope(response, options)
         const code = typeof envelope.code === 'number' ? envelope.code : response.status
         const message = typeof envelope.message === 'string' && envelope.message.trim() ? envelope.message : `${options.name}返回异常`
         if (response.status === 401 || response.status === 403 || code === 401 || code === 403) {
@@ -99,6 +100,26 @@ export class FeignClientFactory implements OnApplicationBootstrap {
         // HTTP 状态码和业务响应码都必须表示成功，否则视为上游网关错误。
         if (!response.ok || code !== 200) throw new BadGatewayException(message)
         return envelope.data
+    }
+
+    /** 按统一协议解析 JSON 响应外壳；非 JSON 内容视为无效响应。 */
+    private async parseEnvelope(response: Response, options: FeignTypes.FeignClientOptions): Promise<FeignTypes.FeignApiEnvelope> {
+        try {
+            return (await response.json()) as FeignTypes.FeignApiEnvelope
+        } catch {
+            throw new BadGatewayException(`${options.name}返回了无效响应`)
+        }
+    }
+
+    /** 解析二进制接口失败时的统一错误响应并抛出对应异常。 */
+    private async throwBinaryResponseError(response: Response, options: FeignTypes.FeignClientOptions): Promise<never> {
+        const envelope = await this.parseEnvelope(response, options)
+        const code = typeof envelope.code === 'number' ? envelope.code : response.status
+        const message = typeof envelope.message === 'string' && envelope.message.trim() ? envelope.message : `${options.name}返回异常`
+        if (response.status === 401 || response.status === 403 || code === 401 || code === 403) {
+            throw new UnauthorizedException(message)
+        }
+        throw new BadGatewayException(message)
     }
 
     /** 将查询参数追加到 URL；数组参数会重复追加同名键。 */

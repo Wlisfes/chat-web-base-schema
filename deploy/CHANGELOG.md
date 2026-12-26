@@ -1,5 +1,13 @@
 # Deployment changelog
 
+## 2026-12-26 — Feign 支持二进制响应，object/download 改为返回原始字节
+
+- Affected consumers: storage 与 sms 服务升级到新版本共享包。
+- Change: Feign 方法元数据新增 `responseType: 'binary'` 与 `@FeignBinaryResponse()` 装饰器，二进制方法跳过统一 JSON 外壳解析，直接返回 Buffer，失败时仍按 JSON 错误体抛异常；Storage Feign 接口 `httpBaseStorageObjectDownload` 改为二进制响应并返回 Promise<Buffer>，服务端用 `@Res()` 输出原始字节，不再 Base64 中转。
+- Machine-side operations: 无。
+- Verification: `yarn verify`；storage 与 sms 服务升级后运行 `yarn test`。
+- Rollback: 回退共享包版本，storage 服务 `object/download` 恢复返回 `contentBase64`，sms 预览处还原解码。
+
 ## 2026-12-26 — uploadStorageBuffer 入参 directory 更名为 folder
 
 - Affected consumers: storage 与 sms 服务升级到新版本共享包。

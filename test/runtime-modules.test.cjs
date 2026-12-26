@@ -473,6 +473,84 @@ test('品牌还原工具直接在原列表项上追加选项', async () => {
     assert.equal(source[2].brandKeyIdOptions, undefined)
 })
 
+test('存储 Feign 上传、获取文件信息、获取下载地址返回同一组文件字段', () => {
+    const { StorageUploadObjectResponseDto, StorageFileInfoResponseDto, StoragePresignDownloadResponseDto } = require('../dist/src/feign')
+    const fileFields = ['fileId', 'fileName', 'fileKey', 'fileSize', 'bucket', 'source']
+    const upload = new StorageUploadObjectResponseDto()
+    const info = new StorageFileInfoResponseDto()
+    const download = new StoragePresignDownloadResponseDto()
+    for (const field of fileFields) {
+        assert.ok(field in upload, `StorageUploadObjectResponseDto 缺少 ${field}`)
+        assert.ok(field in info, `StorageFileInfoResponseDto 缺少 ${field}`)
+        assert.ok(field in download, `StoragePresignDownloadResponseDto 缺少 ${field}`)
+    }
+    assert.ok('fileUrl' in upload && 'checkUrl' in upload && 'expire' in upload)
+    assert.ok('url' in download && 'checkUrl' in download && 'expire' in download && 'key' in download)
+})
+
+test('存储 Feign 客户端按文件 ID 查询文件信息并返回统一文件字段', async () => {
+    let request
+    const data = {
+        fileId: '680b5a6e-6054-42ea-a3f7-e9032630471b',
+        fileName: 'numbers.xlsx',
+        fileKey: 'sms/sheet/680b5a6e-6054-42ea-a3f7-e9032630471b',
+        fileSize: 2048,
+        bucket: 'web',
+        source: 'chat-web-sms-service'
+    }
+    const factory = new FeignClientFactory(
+        config({ gateway: { feign: { url: 'http://gateway.internal:5000', timeout: 5000 } } }),
+        async (url, init) => {
+            request = { url: String(url), init }
+            return new Response(JSON.stringify({ data, code: 200, message: '成功' }), {
+                status: 200,
+                headers: { 'content-type': 'application/json' }
+            })
+        }
+    )
+    const client = factory.create(FeignClientStorageManager)
+    const result = await client.httpBaseStorageFileResolver('Bearer service-token', {
+        fileId: '680b5a6e-6054-42ea-a3f7-e9032630471b'
+    })
+    assert.deepEqual(result, data)
+    assert.equal(request.url, 'http://gateway.internal:5000/feign/storage/file/resolve')
+    assert.equal(request.init.method, 'POST')
+    assert.equal(request.init.body, JSON.stringify({ fileId: '680b5a6e-6054-42ea-a3f7-e9032630471b' }))
+})
+
+test('存储 Feign 客户端查询对象元数据时返回对象元数据与文件字段', async () => {
+    let request
+    const data = {
+        key: 'sms/sheet/680b5a6e-6054-42ea-a3f7-e9032630471b',
+        id: '680b5a6e-6054-42ea-a3f7-e9032630471b',
+        size: 5,
+        contentType: 'text/csv',
+        etag: 'abc',
+        lastModified: '2026-12-25 18:00:00',
+        fileId: '680b5a6e-6054-42ea-a3f7-e9032630471b',
+        fileName: 'numbers.xlsx',
+        fileKey: 'sms/sheet/680b5a6e-6054-42ea-a3f7-e9032630471b',
+        fileSize: 2048,
+        bucket: 'web',
+        source: 'chat-web-sms-service'
+    }
+    const factory = new FeignClientFactory(
+        config({ gateway: { feign: { url: 'http://gateway.internal:5000', timeout: 5000 } } }),
+        async (url, init) => {
+            request = { url: String(url), init }
+            return new Response(JSON.stringify({ data, code: 200, message: '成功' }), {
+                status: 200,
+                headers: { 'content-type': 'application/json' }
+            })
+        }
+    )
+    const result = await factory.create(FeignClientStorageManager).httpBaseStorageObjectResolver('Bearer service-token', {
+        key: 'sms/sheet/680b5a6e-6054-42ea-a3f7-e9032630471b'
+    })
+    assert.deepEqual(result, data)
+    assert.equal(request.url, 'http://gateway.internal:5000/feign/storage/object/resolve')
+})
+
 test('业务 Feign 客户端统一读取 Gateway 地址和超时并在启动时校验配置', () => {
     const missing = new FeignClientFactory(config(), async () => new Response())
     missing.create(FeignClientSkylineManager)

@@ -1,5 +1,13 @@
 # Deployment changelog
 
+## 2026-12-26 — 修复 Storage 文件表 file_key 唯一索引超长导致建表失败
+
+- Affected consumers: storage 服务升级到新版本共享包。
+- Change: `tb_storage_file.file_key` 由 `varchar(1024)` 改为 `varchar(512)`。InnoDB 在 utf8mb4 下索引键上限 3072 字节，`1024 × 4 = 4096` 超出，首次执行建表迁移报 `Specified key was too long; max key length is 3072 bytes`。实体 `TbStorageFile.fileKey` 长度、`TbStorageFileDto` 校验、`tb_storage_file.sql` 与迁移 SQL 同步改为 512；对象键/前缀 DTO 的长度上限同步为 512，目录前缀（还需拼 `/UUID`）上限为 475。
+- Machine-side operations: 无；storage 服务需升级到新版本共享包后重新部署。
+- Verification: `yarn verify`；storage 服务 `yarn build` / `yarn test`。
+- Rollback: 回退共享包版本；已建表时 `ALTER TABLE tb_storage_file MODIFY COLUMN file_key varchar(512)` 不受影响。
+
 ## 2026-12-26 — Storage 响应时间字段统一为 yyyy-MM-dd HH:mm:ss
 
 - Affected consumers: storage 与 sms 服务升级到新版本共享包。

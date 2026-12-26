@@ -37,7 +37,7 @@ export class TbStorageFileDto extends DataBaseByDto {
     })
     @IsString({ message: '对象键必须是字符串' })
     @IsNotEmpty({ message: '对象键必填' })
-    @MaxLength(1024, { message: '对象键长度不能超过1024位' })
+    @MaxLength(512, { message: '对象键长度不能超过512位' })
     fileKey: string
 
     @ApiProperty({ description: '文件字节数；预签名上传时为空，未写入数据库', required: false, example: 20480 })
@@ -84,7 +84,7 @@ export class TbStorageFile extends DataBaseByAdapter {
     @Column({
         name: TbStorageFileColumn.FILE_KEY,
         type: 'varchar',
-        length: 1024,
+        length: 512,
         nullable: false,
         comment: '对象键：目录前缀加随机 UUID 生成，文件内容不进数据库'
     })

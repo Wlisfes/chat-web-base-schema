@@ -182,6 +182,16 @@ export class StorageUploadObjectRequestDto {
     @Matches(STORAGE_KEY_PATTERN, { message: '目录前缀不能以斜杠开头，也不能包含反斜杠、路径穿越或控制字符' })
     folder?: string
 
+    @ApiProperty({
+        description: '原始文件名（调用方上传时的文件名），Feign 上传时必填',
+        required: true,
+        example: '1000条号码文件.xlsx'
+    })
+    @IsNotEmpty({ message: '文件名必填' })
+    @IsString({ message: '文件名必须是字符串' })
+    @MaxLength(255, { message: '文件名长度不能超过255位' })
+    fileName: string
+
     @ApiProperty({ description: '对象内容类型；不传默认 application/octet-stream', required: false, example: 'image/png' })
     @IsOptional()
     @IsString({ message: '对象内容类型必须是字符串' })

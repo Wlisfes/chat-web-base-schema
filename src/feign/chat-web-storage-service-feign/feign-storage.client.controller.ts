@@ -107,7 +107,8 @@ export class FeignClientStorageManager extends FeignWebClient<StorageTypes.Feign
     })
     async httpBaseStorageUploadObject(
         @FeignHeader('authorization') _authorization: string,
-        @FeignBody(['folder', 'contentType', 'source', 'createBy']) _input: StorageTypes.StorageUploadBufferInput
+        @FeignBody(['folder', 'fileName', 'contentType', 'source', 'createBy'], { required: ['fileName'] })
+        _input: StorageTypes.StorageUploadBufferInput
     ): Promise<StorageTypes.StorageUploadObjectResult> {
         return this.dispatch('httpBaseStorageUploadObject', _authorization, _input)
     }

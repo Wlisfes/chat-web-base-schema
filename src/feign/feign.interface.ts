@@ -29,13 +29,18 @@ export interface FeignMethodOptions {
     path: string
     /** 响应体类型：默认 json 按统一响应外壳解析；binary 直接返回原始字节，不经过 JSON 外壳。 */
     responseType?: FeignResponseType
+    /** 请求体类型：默认 json 序列化为 JSON；binary 直接发送原始字节。 */
+    requestType?: FeignRequestType
 }
 
 /** Feign 响应体的解析方式。 */
 export type FeignResponseType = 'json' | 'binary'
 
+/** Feign 请求体的序列化方式：json 走 JSON.stringify，binary 直接把 Buffer/Uint8Array 作为请求体发送。 */
+export type FeignRequestType = 'json' | 'binary'
+
 /** Feign 方法参数的绑定类型。 */
-export type FeignParameterKind = 'body' | 'header' | 'query'
+export type FeignParameterKind = 'body' | 'rawBody' | 'header' | 'query'
 
 /** Feign 方法参数与 HTTP 请求位置的绑定定义。 */
 export interface FeignParameterOptions {

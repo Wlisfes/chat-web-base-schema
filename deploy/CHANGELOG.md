@@ -1,5 +1,21 @@
 # Deployment changelog
 
+## 2026-12-26 — Storage 响应时间字段统一为 yyyy-MM-dd HH:mm:ss
+
+- Affected consumers: storage 与 sms 服务升级到新版本共享包。
+- Change: `StorageObjectResponseDto.lastModified` 与 `StoragePresignResponseDto.expiresAt` 的 Swagger 描述与示例改为 `yyyy-MM-dd HH:mm:ss`（由 Storage 服务格式化返回，共享声明不变）。
+- Machine-side operations: 无。
+- Verification: `yarn verify`；storage 与 sms 服务升级后运行 `yarn test`。
+
+## 2026-12-26 — Feign 支持二进制请求体，新增 Storage 上传对象声明接口
+
+- Affected consumers: storage 与 sms 服务升级到新版本共享包。
+- Change: Feign 新增 `requestType: 'binary'` 与 `@FeignBinaryRequest()` 装饰器；声明为二进制的接口，入参仍是普通业务对象（含 Buffer 字段），客户端自动把 Buffer 字段作为 HTTP 原始字节发送（不 Base64、不 JSON），入参里的标量元数据字段自动 URL 编码后放入 `x-feign-<字段>` 请求头，调用方不接触请求头、不手工编码。新增 `requestContextMiddleware` 在 bodyParser 之前按 `x-feign-raw-body` 标记头收集原始字节（`getRawBody`）并跳过 JSON 解析。导出 `encodeFeignHeaderValue` / `decodeFeignHeaderValue` 供服务端解码；二进制元数据请求头约定为 `x-feign-<小写字段名>`。
+- Change: `FeignClientStorageManager` 只保留 Feign 声明：新增 `httpBaseStorageUploadObject(authorization, { folder, buffer, contentType, source, createBy })`（`POST /feign/storage/object/upload`，二进制请求体；不再传 `fileName`，文件名由 Storage 按内容类型生成），移除 `uploadStorageBuffer` 封装方法；raw body 读取、请求头解码与 `createBy` 摘要回退都在 Storage 服务 `FeignController` / `FeignService`。返回 `StorageUploadObjectResponseDto`（fileId、fileName、fileKey、fileSize、fileUrl、bucket、source）。请求 DTO 新增 `StorageUploadObjectRequestDto`，`StorageUploadBufferInput` 去掉 `fileName`。
+- Machine-side operations: 无；storage 服务需升级到包含 `StorageService.uploadObject` 与 `POST /feign/storage/object/upload` 的版本。
+- Verification: `yarn verify`；storage 与 sms 服务升级后运行 `yarn test`。
+- Rollback: 回退共享包版本与两服务代码；旧链路预签名直传仍保留（`presign/upload` 接口未删）。
+
 ## 2026-12-26 — Feign 支持二进制响应，object/download 改为返回原始字节
 
 - Affected consumers: storage 与 sms 服务升级到新版本共享包。
@@ -7,14 +23,6 @@
 - Machine-side operations: 无。
 - Verification: `yarn verify`；storage 与 sms 服务升级后运行 `yarn test`。
 - Rollback: 回退共享包版本，storage 服务 `object/download` 恢复返回 `contentBase64`，sms 预览处还原解码。
-
-## 2026-12-26 — uploadStorageBuffer 入参 directory 更名为 folder
-
-- Affected consumers: storage 与 sms 服务升级到新版本共享包。
-- Change: `StorageUploadBufferInput.directory` 更名为 `folder`，对象键仍按「目录/随机 UUID」生成。
-- Machine-side operations: 无。
-- Verification: `yarn verify`；storage 与 sms 服务升级后运行 `yarn test`。
-- Rollback: 回退共享包版本并同步还原调用方入参名。
 
 ## 2026-12-26 — uploadStorageBuffer 入参 directory 更名为 folder
 

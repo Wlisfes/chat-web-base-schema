@@ -1,4 +1,4 @@
-import { Body, Get, Headers, Post, Query, applyDecorators } from '@nestjs/common'
+import { Body, Get, Headers, Post, Query, Req, applyDecorators } from '@nestjs/common'
 import { PATH_METADATA } from '@nestjs/common/constants'
 import { Public } from '../runtime/auth/auth.decorator'
 import { ApiServiceDecorator } from '../decorator/api-service.decorator'
@@ -128,6 +128,81 @@ export function FeignHeader(name: string): ParameterDecorator {
 }
 
 /**
+ * 将方法参数绑定为服务端原始请求对象（二进制请求体场景）。
+ *
+ * 客户端请求组装时忽略该参数，真实请求体由 FeignBinaryRequest 方法把 Buffer 原样发送；
+ * 服务端请求上下文中间件在 bodyParser 之前收集原始字节并挂在请求对象上，
+ * 由实现方法用 `getRawBody(request)` 读取字节。客户端调用时该位置可用 `undefined` 占位。
+ */
+export function FeignRawBody(): ParameterDecorator {
+    return (target, propertyKey, parameterIndex) => {
+        if (propertyKey === undefined) throw new Error('Feign 参数装饰器只能用于方法')
+        const definition = methodDefinition(target, propertyKey)
+        definition.parameters = definition.parameters.filter(item => item.index !== parameterIndex)
+        definition.parameters.push({ index: parameterIndex, kind: 'rawBody' })
+        Req()(target, propertyKey, parameterIndex)
+    }
+}
+
+/**
+ * 将私有请求头标记为服务间二进制请求体。
+ *
+ * 与 `FeignBinaryResponse` 对称：请求体为原始字节时，客户端自动携带该标记头；
+ * 服务端请求上下文中间件据此跳过 JSON 解析，由 `getRawBody(request)` 读取原始字节。
+ * 正常 JSON 请求不会携带该头，因此不影响已有 Feign 接口的入参校验。
+ */
+export const FEIGN_RAW_BODY_HEADER = 'x-feign-raw-body'
+export const FEIGN_RAW_BODY_HEADER_VALUE = '1'
+
+/** 二进制请求体接口自动携带的元数据请求头：请求头里是编码后的元数据字段值。 */
+export const FEIGN_BINARY_HEADER_PREFIX = 'x-feign-'
+
+/**
+ * 将 Feign 二进制字段名转换为框架自动携带的请求头名称。
+ *
+ * `folder` → `x-feign-folder`；请求头只承载字符串等标量元数据，Buffer 等正文内容走请求体。
+ */
+export function getFeignBinaryHeaderName(field: string): string {
+    return `${FEIGN_BINARY_HEADER_PREFIX}${field.trim().toLowerCase()}`
+}
+
+/** 判断字段是否为二进制请求体应该自动放入请求头的元数据（仅标量字段，Buffer 与数组对象走正文）。 */
+export function isFeignBinaryMetaField(value: unknown): boolean {
+    if (value === undefined || value === null) return false
+    const type = typeof value
+    if (type === 'string' || type === 'number' || type === 'boolean') return true
+    return false
+}
+
+/** 将请求头里的文本参数做 URL 编码，保证中文等非 ASCII 字符能通过 HTTP 头传输。 */
+export function encodeFeignHeaderValue(value?: string): string | undefined {
+    if (value === undefined || value === null) return undefined
+    return encodeURIComponent(value)
+}
+
+/** 解码请求头里的 URL 编码文本；非法编码按原值返回。 */
+export function decodeFeignHeaderValue(value?: string): string | undefined {
+    if (value === undefined || value === null) return undefined
+    try {
+        return decodeURIComponent(value)
+    } catch {
+        return value
+    }
+}
+
+/** 二进制请求体接口：从入参对象中取出 Buffer，作为待发送的正文。 */
+export function extractFeignBinaryBody(input: unknown): Buffer | Uint8Array | undefined {
+    if (Buffer.isBuffer(input)) return input
+    if (input instanceof Uint8Array) return input
+    if (!input || typeof input !== 'object') return undefined
+    for (const value of Object.values(input as Record<string, unknown>)) {
+        if (Buffer.isBuffer(value)) return value
+        if (value instanceof Uint8Array) return value
+    }
+    return undefined
+}
+
+/**
  * 将 Feign 方法声明为二进制响应。
  *
  * 调用端收到内容不按 JSON 解析，直接返回原始字节；服务端需用 @Res() 输出原始流，
@@ -136,6 +211,18 @@ export function FeignHeader(name: string): ParameterDecorator {
 export function FeignBinaryResponse(): MethodDecorator {
     return (target, propertyKey) => {
         methodDefinition(target, propertyKey).responseType = 'binary'
+    }
+}
+
+/**
+ * 将 Feign 方法声明为二进制请求体。
+ *
+ * 调用端把 Body 参数（Buffer / Uint8Array）原样作为请求体发送，不做 JSON 序列化；
+ * 非二进制 Body 参数仍按 JSON 序列化。服务端可用 `@Body() body: Buffer` 配合原始解析接收。
+ */
+export function FeignBinaryRequest(): MethodDecorator {
+    return (target, propertyKey) => {
+        methodDefinition(target, propertyKey).requestType = 'binary'
     }
 }
 

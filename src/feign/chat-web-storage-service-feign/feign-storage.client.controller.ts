@@ -1,7 +1,5 @@
-import { BadGatewayException } from '@nestjs/common'
-import { randomUUID } from 'node:crypto'
 import { ConfigService } from '@nestjs/config'
-import { FeignBinaryResponse, FeignBody, FeignClient, FeignHeader, FeignPost } from '../feign.decorator'
+import { FeignBinaryRequest, FeignBinaryResponse, FeignBody, FeignClient, FeignHeader, FeignPost } from '../feign.decorator'
 import { FeignWebClient } from '../feign.web.client'
 import * as StorageDto from './feign-storage.dto'
 import type * as StorageTypes from './feign-storage.interface'
@@ -23,52 +21,6 @@ import type * as StorageTypes from './feign-storage.interface'
 export class FeignClientStorageManager extends FeignWebClient<StorageTypes.FeignClientStorageImplementation> {
     constructor(service?: StorageTypes.FeignClientStorageImplementation, configService?: ConfigService) {
         super(service, configService)
-    }
-
-    /**
-     * 上传对象（推荐统一入口）：按目录生成对象键后申请预签名地址，把内容直传 Garage，再签一次临时下载地址。
-     *
-     * 控制面走 Feign（仅几百字节 JSON），文件原文由调用方一次性 PUT 到 Garage，
-     * 不经网关与存储服务中转，避免 Base64 体积膨胀和逐跳内存复制。
-     * 对象键为「folder/随机 UUID」，文件 ID 即该 UUID；文件名不进入对象键。
-     * fileUrl 是临时下载签名地址，只用于即时返回前端，不要落库。
-     * 直传失败时抛 BadGatewayException；对象未写入，无需清理。
-     */
-    public async uploadStorageBuffer(
-        authorization: string,
-        input: StorageTypes.StorageUploadBufferInput
-    ): Promise<StorageTypes.StorageUploadedObject> {
-        const folder = input.folder?.trim().replace(/^\/+|\/+$/g, '')
-        const fileId = randomUUID()
-        const key = folder ? `${folder}/${fileId}` : fileId
-        const presigned = await this.httpBaseStoragePresignUpload(authorization, {
-            key,
-            contentType: input.contentType,
-            expiresIn: input.expiresIn,
-            fileName: input.fileName,
-            fileSize: input.buffer.byteLength,
-            source: input.source
-        })
-        const upload = await fetch(presigned.url, {
-            method: presigned.method,
-            headers: presigned.headers,
-            // fetch 的 BodyInit 不含 Buffer，包装为 Uint8Array 以同时满足 DOM 与 undici 类型。
-            body: new Uint8Array(input.buffer)
-        })
-        if (!upload.ok) {
-            throw new BadGatewayException(`对象直传 Garage 失败：HTTP ${upload.status}`)
-        }
-        const download = await this.httpBaseStoragePresignDownload(authorization, { key: presigned.key })
-        return {
-            id: fileId,
-            key: presigned.key,
-            size: input.buffer.byteLength,
-            contentType: input.contentType ?? 'application/octet-stream',
-            etag: upload.headers.get('etag')?.replace(/^"|"$/g, '') ?? '',
-            lastModified: new Date().toISOString(),
-            fileUrl: download.url,
-            fileUrlExpiresAt: download.expiresAt
-        }
     }
 
     /**查询对象元数据**/
@@ -161,5 +113,24 @@ export class FeignClientStorageManager extends FeignWebClient<StorageTypes.Feign
         @FeignBody() _input: StorageTypes.StoragePresignInput
     ): Promise<StorageTypes.StoragePresignResult> {
         return this.dispatch('httpBaseStoragePresignUpload', _authorization, _input)
+    }
+
+    /**
+     * 服务间上传对象：入参就是业务字段（目录、内容类型、来源服务、创建人），文件内容在入参对象里以 Buffer 提供。
+     *
+     * 请求体按二进制发送：文件字节为正文，元数据通过框架层自动编码后的请求头传输，调用方不接触任何 HTTP 细节；
+     * 对象键生成、上传 Garage、写入 storage 文件表与签发临时下载地址全部由 Storage 服务实现。
+     */
+    @FeignBinaryRequest()
+    @FeignPost('/object/upload', {
+        operation: { summary: '供内部服务上传对象（二进制请求体）' },
+        request: { source: 'body', type: StorageDto.StorageUploadObjectRequestDto },
+        response: { type: StorageDto.StorageUploadObjectResponseDto, description: '上传结果：文件记录字段 + 临时下载地址' }
+    })
+    async httpBaseStorageUploadObject(
+        @FeignHeader('authorization') _authorization: string,
+        @FeignBody() _input: StorageTypes.StorageUploadBufferInput
+    ): Promise<StorageTypes.StorageUploadObjectResult> {
+        return this.dispatch('httpBaseStorageUploadObject', _authorization, _input)
     }
 }

@@ -36,12 +36,26 @@ export abstract class FeignWebClient<TImplementation extends object> {
             : never
     }
 
+    /**
+     * 解析服务端收到的 Bearer 凭据。
+     *
+     * 常规 Feign 接口把 authorization 作为首个参数；二进制请求体接口以文件内容作为正文参数，
+     * 调用端把 authorization 放在正文参数后的选项对象里（由共享客户端在 dispatch 时传入）。
+     */
+    private resolveAuthorization(args: unknown[]): unknown {
+        const first = args[0]
+        if (typeof first === 'string' && /^Bearer\s+\S+$/i.test(first)) return first
+        const options = args[args.length - 1] as { authorization?: unknown } | undefined
+        if (options && typeof options === 'object' && typeof options.authorization === 'string') return options.authorization
+        return first
+    }
+
     /** 校验服务端 Feign 请求携带的 Bearer 凭据，并按客户端配置校验服务间令牌。 */
     private assertAuthorization(args: unknown[]): void {
         const options = getFeignClientOptions(this.constructor as FeignTypes.FeignClientConstructor)
         if (!options) throw new Error(`${this.constructor.name} 缺少 FeignClient 配置`)
 
-        const authorization = args[0]
+        const authorization = this.resolveAuthorization(args)
         const authorizationMatch = typeof authorization === 'string' ? authorization.match(/^Bearer\s+([^\s]+)$/i) : undefined
         if (!authorizationMatch) throw new UnauthorizedException('缺少有效的 Bearer 访问令牌')
 

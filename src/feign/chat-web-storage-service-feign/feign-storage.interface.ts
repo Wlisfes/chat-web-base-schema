@@ -2,27 +2,31 @@ import type * as StorageDto from './feign-storage.dto'
 
 /**存储对象元数据。*/
 export type StorageObject = StorageDto.StorageObjectResponseDto
-/**预签名直传上传对象的入参：内容以 Buffer 提供，直传 Garage，不经服务中转。*/
+/**上传对象的入参：内容以 Buffer 提供，由 Storage 服务上传到 Garage 并把记录写入 storage 文件表。*/
 export interface StorageUploadBufferInput {
     /**对象目录前缀，由存储层拼上随机 UUID 生成对象键；不传使用桶根目录*/
     folder?: string
     /**文件内容*/
     buffer: Buffer
-    /**原始文件名；写入 storage 文件表；不传时记录为空*/
-    fileName?: string
     /**对象内容类型；不传默认 application/octet-stream*/
     contentType?: string
-    /**预签名地址有效秒数；不传默认 900*/
-    expiresIn?: number
     /**来源服务：记录文件由哪个服务的接口存入；不传记为空*/
     source?: string
+    /**创建人（操作人账号或已摘要的服务调用者）；不传记为 system*/
+    createBy?: string
 }
-/**直传上传结果：对象元数据 + 临时下载地址。*/
-export interface StorageUploadedObject extends StorageObject {
-    /**临时下载预签名地址，默认 900 秒过期，只用于即时返回前端，不能落库*/
-    fileUrl: string
-    /**下载地址过期时间（ISO 8601）*/
-    fileUrlExpiresAt: string
+/**服务间上传对象的请求参数（文件内容由调用方通过二进制请求体单独发送）。*/
+export type StorageUploadObjectInput = StorageDto.StorageUploadObjectRequestDto
+/**服务间上传对象的响应：storage 文件表记录字段 + 临时下载地址。*/
+export type StorageUploadObjectResult = StorageDto.StorageUploadObjectResponseDto
+/**上传结果：storage 文件表记录字段 + 临时下载地址。*/
+export type StorageUploadedObject = StorageUploadObjectResult
+/**服务间上传对象传给服务端实现的参数：文件内容 + 请求头里的元数据 + 鉴权凭据。*/
+export interface StorageUploadObjectOptions extends StorageUploadObjectInput {
+    /**文件内容*/
+    buffer: Buffer
+    /**网关转发的 Bearer 凭据，供服务端校验服务间令牌。*/
+    authorization?: string
 }
 /**查询、下载和删除对象共用的请求入参。*/
 export type StorageObjectKeyInput = StorageDto.StorageObjectKeyRequestDto
@@ -57,4 +61,6 @@ export interface FeignClientStorageImplementation {
     httpBaseStoragePresignDownload(authorization: string, input: StoragePresignInput): Promise<StoragePresignResult>
     /**生成对象上传的预签名地址**/
     httpBaseStoragePresignUpload(authorization: string, input: StoragePresignInput): Promise<StoragePresignResult>
+    /**服务间上传对象：入参与其他 Feign 接口一致（authorization + 业务入参），storage 生成对象键、上传 Garage、写入文件表并返回临时下载地址**/
+    httpBaseStorageUploadObject(authorization: string, input: StorageUploadObjectOptions): Promise<StorageUploadObjectResult>
 }

@@ -269,6 +269,12 @@ export class FeignController extends FeignClientSkylineManager {
 
 `FeignWebClient` performs the small delegation and service-token verification
 needed by an inherited server method.
+Binary request methods (`@FeignBinaryRequest`) follow the same rule: the caller sends the
+Buffer as the raw request body and the scalar input fields as URL-encoded `x-feign-*`
+headers; on the server `FeignWebClient` reads the raw body collected by
+`requestContextMiddleware` and decodes the declared fields (listed in `@FeignBody([...])`)
+back into the business input before dispatching. The owning service therefore still only
+injects an implementation and never overrides the shared method or copies route metadata.
 `FeignModule.register` remains the caller-side proxy factory; it is not required by the
 owning Controller. This keeps the shared client declaration as the single source of truth
 for both HTTP callers and server routes.

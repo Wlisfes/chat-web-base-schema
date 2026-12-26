@@ -1,9 +1,23 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { FeignBinaryRequest, FeignBody, FeignClient, FeignClientFactory, FeignHeader, FeignPost } = require('../dist/src/feign')
+const {
+    FeignBinaryRequest,
+    FeignBody,
+    FeignClient,
+    FeignClientFactory,
+    FeignHeader,
+    FeignPost,
+    FeignWebClient,
+    getFeignMethodDefinitions
+} = require('../dist/src/feign')
+const { RAW_BODY_SYMBOL } = require('../dist/src/utils/modules/request-context')
 
 function config() {
-    const values = { 'gateway.feign.url': 'http://gateway.internal:5000', 'gateway.feign.timeout': 5000 }
+    const values = {
+        'gateway.feign.url': 'http://gateway.internal:5000',
+        'gateway.feign.timeout': 5000,
+        'gateway.feign.service_token': 'service-token'
+    }
     return {
         get(key, fallback) {
             return Object.prototype.hasOwnProperty.call(values, key) ? values[key] : fallback
@@ -29,7 +43,7 @@ FeignPost('/object/upload', { operation: { summary: '上传' }, response: { type
     uploadDescriptor
 )
 FeignHeader('authorization')(UploadClient.prototype, 'httpBaseMathUpload', 0)
-FeignBody()(UploadClient.prototype, 'httpBaseMathUpload', 1)
+FeignBody(['folder', 'contentType'])(UploadClient.prototype, 'httpBaseMathUpload', 1)
 
 test('binary request sends the Buffer field as raw body and encodes scalar meta fields into x-feign-* headers', async () => {
     const calls = []
@@ -55,6 +69,30 @@ test('binary request sends the Buffer field as raw body and encodes scalar meta 
     assert.equal(init.headers.get('x-feign-missing'), null)
     assert.ok(init.body instanceof Uint8Array)
     assert.deepEqual(Buffer.from(init.body), Buffer.from('hello'))
+})
+
+test('server binary dispatch resolves the raw body and decoded header fields from the shared declaration', async () => {
+    // 宿主服务只需要继承共享客户端并注入实现；FeignWebClient.dispatch 按共享声明（requestType=binary）
+    // 从请求上下文取原始字节、从请求头解出业务字段，宿主无需覆写上传方法或复制路由元数据。
+    const definitions = getFeignMethodDefinitions(UploadClient)
+    assert.equal(definitions.get('httpBaseMathUpload').requestType, 'binary')
+    assert.equal(definitions.get('httpBaseMathUpload').parameters.find(parameter => parameter.kind === 'body').fields[0], 'folder')
+    const received = []
+    const implementation = {
+        httpBaseMathUpload: async (authorization, input) => {
+            received.push({ authorization, input })
+            return { size: input.buffer.length }
+        }
+    }
+    const controller = Object.create(FeignWebClient.prototype)
+    controller.implementation = implementation
+    controller.constructor = UploadClient
+    const request = { headers: { 'x-feign-folder': encodeURIComponent('sms/sheet') } }
+    request[RAW_BODY_SYMBOL] = Buffer.from('hello')
+    await FeignWebClient.prototype.dispatch.call(controller, 'httpBaseMathUpload', 'Bearer service-token', request)
+    assert.equal(received[0].authorization, 'Bearer service-token')
+    assert.equal(received[0].input.folder, 'sms/sheet')
+    assert.deepEqual(received[0].input.buffer, Buffer.from('hello'))
 })
 
 test('binary request rejects a body object without any Buffer or Uint8Array field', async () => {

@@ -1,7 +1,8 @@
 import { Inject, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { timingSafeEqual } from 'node:crypto'
-import { getFeignClientOptions } from './feign.decorator'
+import { getRawBody } from '@/utils/modules/request-context'
+import { decodeFeignBinaryMetaHeaders, getFeignClientOptions, getFeignMethodDefinitions } from './feign.decorator'
 import type * as FeignTypes from './feign.interface'
 
 /**
@@ -31,9 +32,60 @@ export abstract class FeignWebClient<TImplementation extends object> {
         this.assertAuthorization(args)
         const handler = this.implementation[method]
         if (typeof handler !== 'function') throw new Error(`Feign 服务实现缺少 ${String(method)} 方法`)
-        return handler.apply(this.implementation, args) as TImplementation[TMethod] extends (...parameters: any[]) => infer TResult
+        return handler.apply(this.implementation, this.resolveServerArgs(method, args)) as TImplementation[TMethod] extends (
+            ...parameters: any[]
+        ) => infer TResult
             ? TResult
             : never
+    }
+
+    /**
+     * 把收到的服务端参数还原成业务实现需要的入参。
+     *
+     * 二进制请求体接口（requestType='binary'）的约定是：正文为原始字节，标量元数据放在 `x-feign-*` 请求头。
+     * Nest 按 @FeignHeader/@FeignBody 注入后，body 参数只是一个普通对象；这里统一从请求上下文取原始字节作为
+     * `buffer`，把请求头元数据解码成业务字段，再交给业务实现，宿主服务无需覆写共享声明方法。
+     * 普通 JSON 接口原样返回参数，不受影响。
+     */
+    private resolveServerArgs(method: keyof TImplementation, args: unknown[]): unknown[] {
+        const definition = this.findMethodDefinition(method as string | symbol)
+        if (definition?.requestType !== 'binary') return args
+        const bodyIndex = definition.parameters.find(parameter => parameter.kind === 'body')?.index
+        if (bodyIndex === undefined || bodyIndex >= args.length) return args
+        const body = args[bodyIndex]
+        const input = body && typeof body === 'object' ? (body as Record<string, unknown>) : {}
+        const headers = input.headers && typeof input.headers === 'object' ? (input.headers as Record<string, unknown>) : undefined
+        const meta = decodeFeignBinaryMetaHeaders(headers, input, this.getBodyFields(definition))
+        const resolved = [...args]
+        resolved[bodyIndex] = { ...input, ...meta, buffer: getRawBody(input) }
+        return resolved
+    }
+
+    /**
+     * 读取二进制请求体声明的业务字段名（@FeignBody 的字段列表）。
+     *
+     * Nest 会把请求头名统一转成小写，只有字段列表才能把 `x-feign-contenttype` 还原回 `contentType`，
+     * 不依赖运行时反射的 DTO 类型元数据。
+     */
+    private getBodyFields(definition: FeignTypes.FeignMethodDefinition): string[] {
+        const body = definition.parameters.find(parameter => parameter.kind === 'body')
+        return body?.fields ?? []
+    }
+
+    /**
+     * 沿继承链查找当前控制器方法的共享声明元数据。
+     *
+     * 服务端 Controller 是共享客户端的子类，方法定义登记在父类原型上；子类若覆写方法，
+     * 同样要能找到父类的声明，才能按原始请求体类型做适配。
+     */
+    private findMethodDefinition(method: string | symbol): FeignTypes.FeignMethodDefinition | undefined {
+        let current: Function | undefined = this.constructor
+        while (current && current !== Function.prototype) {
+            const definition = getFeignMethodDefinitions(current as FeignTypes.FeignClientConstructor).get(method)
+            if (definition) return definition
+            current = Object.getPrototypeOf(current)
+        }
+        return undefined
     }
 
     /**

@@ -117,9 +117,21 @@ export function FeignQuery(name?: string): ParameterDecorator {
     return parameter('query', name)
 }
 
-/** 将方法参数绑定到 JSON 请求体。 */
-export function FeignBody(): ParameterDecorator {
-    return parameter('body')
+/**
+ * 将方法参数绑定到 JSON 请求体。
+ *
+ * `fields` 用于二进制请求体接口：列出入参里通过 `x-feign-*` 请求头传输的标量字段名，
+ * 服务端据此把请求头还原回业务字段（保留 `contentType` 这类大小写混合的字段名）。
+ */
+export function FeignBody(fields?: readonly string[]): ParameterDecorator {
+    const decorator = parameter('body')
+    return (target, propertyKey, parameterIndex) => {
+        decorator(target, propertyKey, parameterIndex)
+        if (!fields?.length || propertyKey === undefined) return
+        const definition = methodDefinitions.get(target)?.get(propertyKey)
+        const item = definition?.parameters.find(parameter => parameter.index === parameterIndex)
+        if (item) item.fields = [...fields]
+    }
 }
 
 /** 将方法参数绑定到 HTTP 请求头。 */
@@ -188,6 +200,37 @@ export function decodeFeignHeaderValue(value?: string): string | undefined {
     } catch {
         return value
     }
+}
+
+/**
+ * 从二进制请求体接口的 `x-feign-*` 请求头解码业务元数据。
+ *
+ * 调用端把二进制入参里的标量字段自动编码进请求头，服务端在分发前用本函数还原成普通业务入参；
+ * 入参里已带值的字段不覆盖，请求头缺失或解码为空时跳过，避免调用端显式传值被旧请求头干扰。
+ * `fields` 是业务字段名列表，按“小写请求头名 → 业务字段名”映射还原大小写（如 contentType ← x-feign-contenttype）。
+ */
+export function decodeFeignBinaryMetaHeaders(
+    headers: Record<string, unknown> | undefined,
+    input: Record<string, unknown>,
+    fields: readonly string[] = []
+): Record<string, string> {
+    const meta: Record<string, string> = {}
+    if (!headers) return meta
+    const names = new Map<string, string>()
+    for (const field of fields) names.set(getFeignBinaryHeaderName(field), field)
+    for (const [key, raw] of Object.entries(headers)) {
+        const lower = key.toLowerCase()
+        if (!lower.startsWith(FEIGN_BINARY_HEADER_PREFIX)) continue
+        if (names.has(lower)) {
+            const field = names.get(lower) as string
+            if (input[field] !== undefined) continue
+            const value = Array.isArray(raw) ? raw[0] : raw
+            if (typeof value !== 'string') continue
+            const decoded = decodeFeignHeaderValue(value)
+            if (decoded !== undefined && decoded !== '') meta[field] = decoded
+        }
+    }
+    return meta
 }
 
 /** 二进制请求体接口：从入参对象中取出 Buffer，作为待发送的正文。 */

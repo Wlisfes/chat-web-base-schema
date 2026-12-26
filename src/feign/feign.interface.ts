@@ -50,6 +50,8 @@ export interface FeignParameterOptions {
     kind: FeignParameterKind
     /** 请求头或查询参数名称。 */
     name?: string
+    /** 请求体 DTO 的字段名；二进制请求体据此把 x-feign-* 请求头还原回业务字段大小写。 */
+    fields?: string[]
 }
 
 /** 包含参数绑定信息的完整 Feign 方法定义。 */

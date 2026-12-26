@@ -96,6 +96,7 @@ export class FeignClientStorageManager extends FeignWebClient<StorageTypes.Feign
      * 服务间上传对象：入参就是业务字段（目录、内容类型、来源服务、创建人），文件内容在入参对象里以 Buffer 提供。
      *
      * 请求体按二进制发送：文件字节为正文，元数据通过框架层自动编码后的请求头传输，调用方不接触任何 HTTP 细节；
+     * 服务端由 FeignWebClient 统一把原始字节与请求头元数据还原成入参，宿主服务只需注入实现。
      * 对象键生成、上传 Garage、写入 storage 文件表与签发临时下载地址全部由 Storage 服务实现。
      */
     @FeignBinaryRequest()
@@ -106,7 +107,7 @@ export class FeignClientStorageManager extends FeignWebClient<StorageTypes.Feign
     })
     async httpBaseStorageUploadObject(
         @FeignHeader('authorization') _authorization: string,
-        @FeignBody() _input: StorageTypes.StorageUploadBufferInput
+        @FeignBody(['folder', 'contentType', 'source', 'createBy']) _input: StorageTypes.StorageUploadBufferInput
     ): Promise<StorageTypes.StorageUploadObjectResult> {
         return this.dispatch('httpBaseStorageUploadObject', _authorization, _input)
     }

@@ -228,6 +228,55 @@ test('共享 UID 与请求 ID 工具保持输入约束', () => {
         requestContext.runWithRequestContext('request-789', () => requestContext.getActiveRequestId()),
         'request-789'
     )
+    const contextRequest = { headers: { 'x-feign-raw-body': '1' } }
+    assert.equal(
+        requestContext.runWithRequestContext('request-789', () => requestContext.getActiveRequest(), contextRequest),
+        contextRequest
+    )
+})
+
+test('requestContextMiddleware 在流式读取 raw 请求体后仍保持下游请求上下文', async () => {
+    const express = require('express')
+    const http = require('node:http')
+    const app = express()
+    app.use(requestContext.requestContextMiddleware)
+    app.post('/raw', (request, response) => {
+        response.json({
+            requestId: requestContext.getActiveRequestId(),
+            hasRequest: requestContext.getActiveRequest() === request,
+            rawBody: requestContext.getRawBody(request).toString('utf8')
+        })
+    })
+    const server = await new Promise(resolve => {
+        const listener = app.listen(0, () => resolve(listener))
+    })
+    try {
+        const port = server.address().port
+        const result = await new Promise((resolve, reject) => {
+            const body = Buffer.from('hello raw')
+            const client = http.request(
+                {
+                    host: '127.0.0.1',
+                    port,
+                    path: '/raw',
+                    method: 'POST',
+                    headers: { 'x-feign-raw-body': '1', 'content-length': body.length }
+                },
+                response => {
+                    const chunks = []
+                    response.on('data', chunk => chunks.push(chunk))
+                    response.on('end', () => resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))))
+                }
+            )
+            client.on('error', reject)
+            client.end(body)
+        })
+        assert.equal(result.requestId.length, 36)
+        assert.equal(result.hasRequest, true)
+        assert.equal(result.rawBody, 'hello raw')
+    } finally {
+        await new Promise(resolve => server.close(resolve))
+    }
 })
 
 test('公共请求地址还原网关服务前缀且避免重复拼接', () => {

@@ -9,6 +9,10 @@ export const RAW_BODY_SYMBOL = Symbol('chat-web-raw-body')
 
 interface RequestContextCarrier {
     executionMethod?: string
+    /** 请求头；二进制 Feign 服务端据此还原 x-feign-* 元数据。 */
+    headers?: Record<string, unknown>
+    /** 原始请求体；由 requestContextMiddleware 在 bodyParser 之前挂到请求对象上。 */
+    [RAW_BODY_SYMBOL]?: Buffer
 }
 
 interface RequestContextStore {
@@ -35,17 +39,21 @@ export const requestContextMiddleware: RequestHandler = (request, response, next
         [RAW_BODY_SYMBOL]?: Buffer
         _body?: unknown
     }
-    requestStorage.run({ requestId, request: carrier }, () => {
+    const store: RequestContextStore = { requestId, request: carrier }
+    // 下游统一在 run 内调用：流事件回调（data/end）不继承 AsyncLocalStorage 上下文，
+    // 如果在回调里直接 next()，后续 handler 会拿不到请求上下文（Feign 二进制还原、executionMethod 都会失效）。
+    const proceed = () => requestStorage.run(store, next)
+    requestStorage.run(store, () => {
         if (carrier.headers['x-feign-raw-body'] === '1') {
             collectRawBody(request, response, raw => {
                 carrier[RAW_BODY_SYMBOL] = raw
                 // body-parser 检查 req._body 为真时跳过解析，避免它再次读取已被消费的流而挂起。
                 carrier._body = true
-                next()
+                proceed()
             })
             return
         }
-        next()
+        proceed()
     })
 }
 
@@ -78,6 +86,16 @@ export function getRawBody(request: unknown): Buffer {
     return carrier?.[RAW_BODY_SYMBOL] ?? Buffer.alloc(0)
 }
 
+/**
+ * 读取当前请求上下文里的原始请求对象。
+ *
+ * 二进制 Feign 接口的服务端实现只拿到 Nest 按 @FeignBody 注入的普通对象，原始字节与
+ * `x-feign-*` 请求头都挂在请求对象上；这里暴露请求对象供共享分发逻辑还原入参。
+ */
+export function getActiveRequest(): Record<string, unknown> | undefined {
+    return requestStorage.getStore()?.request as Record<string, unknown> | undefined
+}
+
 export function getActiveRequestId(): string | undefined {
     return requestStorage.getStore()?.requestId
 }
@@ -95,8 +113,9 @@ export function setActiveExecutionMethod(executionMethod: string): void {
     if (store.request) store.request.executionMethod = executionMethod
 }
 
-export function runWithRequestContext<T>(requestId: string, callback: () => T): T {
-    return requestStorage.run({ requestId: resolveRequestId(requestId) }, callback)
+/** 在指定请求上下文内执行回调；传入 request 后可在回调内用 getActiveRequest 取到请求对象。 */
+export function runWithRequestContext<T>(requestId: string, callback: () => T, request?: RequestContextCarrier): T {
+    return requestStorage.run({ requestId: resolveRequestId(requestId), request }, callback)
 }
 
 export function resolveRequestId(value: unknown): string {

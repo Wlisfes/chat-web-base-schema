@@ -1,7 +1,7 @@
 import { Inject, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { timingSafeEqual } from 'node:crypto'
-import { getRawBody } from '@/utils/modules/request-context'
+import { getActiveRequest, getRawBody } from '@/utils/modules/request-context'
 import { decodeFeignBinaryMetaHeaders, getFeignClientOptions, getFeignMethodDefinitions } from './feign.decorator'
 import type * as FeignTypes from './feign.interface'
 
@@ -54,10 +54,19 @@ export abstract class FeignWebClient<TImplementation extends object> {
         if (bodyIndex === undefined || bodyIndex >= args.length) return args
         const body = args[bodyIndex]
         const input = body && typeof body === 'object' ? (body as Record<string, unknown>) : {}
-        const headers = input.headers && typeof input.headers === 'object' ? (input.headers as Record<string, unknown>) : undefined
+        // 原始字节和 x-feign-* 请求头挂在请求上下文里的请求对象上，不在 Nest 注入的 body 对象里；
+        // 找不到请求对象时退回 body 对象本身，兼容直接构造调用方手工塞入标记的场景。
+        const request = getActiveRequest()
+        const headers =
+            request?.headers && typeof request.headers === 'object'
+                ? (request.headers as Record<string, unknown>)
+                : input.headers && typeof input.headers === 'object'
+                  ? (input.headers as Record<string, unknown>)
+                  : undefined
         const meta = decodeFeignBinaryMetaHeaders(headers, input, this.getBodyFields(definition))
+        const rawBody = getRawBody(request ?? input)
         const resolved = [...args]
-        resolved[bodyIndex] = { ...input, ...meta, buffer: getRawBody(input) }
+        resolved[bodyIndex] = { ...input, ...meta, buffer: rawBody }
         return resolved
     }
 

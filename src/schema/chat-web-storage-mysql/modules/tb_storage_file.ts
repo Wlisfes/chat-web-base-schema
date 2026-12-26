@@ -25,11 +25,7 @@ export class TbStorageFileDto extends DataBaseByDto {
     @MaxLength(36, { message: '文件ID长度不能超过36位' })
     fileId: string
 
-    @ApiProperty({
-        description: '文件名：调用方传入的原始文件名；预签名上传未提供是为空',
-        required: false,
-        example: 'numbers.csv'
-    })
+    @ApiProperty({ description: '文件名：调用方传入的原始文件名；预签名上传未提供是为空', required: false, example: 'numbers.csv' })
     @IsOptional()
     @IsString({ message: '文件名必须是字符串' })
     @MaxLength(255, { message: '文件名长度不能超过255位' })
@@ -54,11 +50,7 @@ export class TbStorageFileDto extends DataBaseByDto {
     @MaxLength(64, { message: '存储桶长度不能超过64位' })
     bucket: string
 
-    @ApiProperty({
-        description: '来源服务：记录文件由哪个服务的接口存入；未传时为空',
-        required: false,
-        example: 'chat-web-sms-service'
-    })
+    @ApiProperty({ description: '来源服务：记录文件由哪个服务的接口存入；未传时为空', required: false, example: 'chat-web-sms-service' })
     @IsOptional()
     @IsString({ message: '来源服务必须是字符串' })
     @MaxLength(64, { message: '来源服务长度不能超过64位' })

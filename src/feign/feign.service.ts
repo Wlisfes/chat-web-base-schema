@@ -9,7 +9,16 @@ import {
 import { ConfigService } from '@nestjs/config'
 import { getActiveRequestId } from '@/utils/modules/request-context'
 import { FEIGN_FETCH } from './feign.constants'
-import { getFeignClientOptions, getFeignMethodDefinitions } from './feign.decorator'
+import {
+    FEIGN_RAW_BODY_HEADER,
+    FEIGN_RAW_BODY_HEADER_VALUE,
+    getFeignBinaryHeaderName,
+    getFeignClientOptions,
+    getFeignMethodDefinitions,
+    isFeignBinaryMetaField,
+    extractFeignBinaryBody,
+    encodeFeignHeaderValue
+} from './feign.decorator'
 import type * as FeignTypes from './feign.interface'
 
 /** 根据客户端和方法装饰器元数据创建 Feign HTTP 代理。 */
@@ -60,21 +69,33 @@ export class FeignClientFactory implements OnApplicationBootstrap {
         if (requestId) headers.set('x-request-id', requestId)
         let body: unknown
         // 根据参数装饰器将方法入参绑定到查询字符串、请求头或请求体。
+        // rawBody 是服务端接收占位参数，客户端发送时忽略，真实请求体由 Buffer 参数承担。
         for (const parameter of definition.parameters) {
             const value = args[parameter.index]
             if (parameter.kind === 'query') this.appendQuery(url, parameter, value)
             if (parameter.kind === 'header') this.appendHeader(headers, parameter, value)
             if (parameter.kind === 'body') body = value
         }
+        // rawBody 是服务端接收占位参数；客户端发送时忽略，避免影响请求体。
         const init: RequestInit = {
             method: definition.method,
             headers,
             signal: AbortSignal.timeout(this.getTimeout(options))
         }
         // 只有 POST 且声明了请求体时才序列化 JSON，GET 请求不会携带 Body。
+        // 二进制请求体把 Buffer 原样发送，不做 JSON 序列化，也不设置 application/json。
         if (definition.method === 'POST' && body !== undefined) {
-            headers.set('content-type', 'application/json')
-            init.body = JSON.stringify(body)
+            if (definition.requestType === 'binary') {
+                const binaryBody = extractFeignBinaryBody(body)
+                if (!binaryBody) throw new Error('Feign 二进制请求体入参缺少 Buffer 或 Uint8Array 字段')
+                this.appendBinaryMetaHeaders(headers, body)
+                headers.set('content-type', 'application/octet-stream')
+                headers.set(FEIGN_RAW_BODY_HEADER, FEIGN_RAW_BODY_HEADER_VALUE)
+                init.body = this.toBinaryBody(binaryBody)
+            } else {
+                headers.set('content-type', 'application/json')
+                init.body = JSON.stringify(body)
+            }
         }
 
         let response: Response
@@ -111,6 +132,28 @@ export class FeignClientFactory implements OnApplicationBootstrap {
         }
     }
 
+    /**
+     * 把二进制请求体入参里的标量元数据（字符串/数字/布尔）自动放入 `x-feign-<字段>` 请求头。
+     *
+     * 值统一 URL 编码，承载中文等非 ASCII 字符；入参里的 Buffer 与对象字段不进入请求头。
+     */
+    private appendBinaryMetaHeaders(headers: Headers, body: unknown): void {
+        if (!body || typeof body !== 'object' || Buffer.isBuffer(body) || body instanceof Uint8Array) return
+        for (const [field, value] of Object.entries(body as Record<string, unknown>)) {
+            if (!isFeignBinaryMetaField(value)) continue
+            const encoded = encodeFeignHeaderValue(String(value))
+            if (encoded === undefined || encoded === '') continue
+            headers.set(getFeignBinaryHeaderName(field), encoded)
+        }
+    }
+
+    /** 把二进制请求体转成 fetch 可用的 BodyInit；Buffer 与 Uint8Array 原样发送。 */
+    private toBinaryBody(body: unknown): RequestInit['body'] {
+        if (Buffer.isBuffer(body)) return new Uint8Array(body) as unknown as BodyInit
+        if (body instanceof Uint8Array) return body as unknown as BodyInit
+        throw new Error('Feign 二进制请求体必须是 Buffer 或 Uint8Array')
+    }
+
     /** 解析二进制接口失败时的统一错误响应并抛出对应异常。 */
     private async throwBinaryResponseError(response: Response, options: FeignTypes.FeignClientOptions): Promise<never> {
         const envelope = await this.parseEnvelope(response, options)
@@ -134,17 +177,18 @@ export class FeignClientFactory implements OnApplicationBootstrap {
         }
     }
 
-    /** 写入请求头并校验 Authorization 的 Bearer 格式。 */
+    /** 写入请求头并校验 Authorization 的 Bearer 格式。未提供值的可选请求头跳过不写入。 */
     private appendHeader(headers: Headers, parameter: FeignTypes.FeignParameterOptions, value: unknown): void {
         const name = parameter.name?.trim()
         if (!name) throw new Error('Feign Header 参数必须声明名称')
-        if (typeof value !== 'string' || !value.trim()) {
-            if (name.toLowerCase() === 'authorization') throw new UnauthorizedException('缺少 Bearer 访问令牌')
-            throw new Error(`Feign Header 参数 ${name} 不能为空`)
+        if (name.toLowerCase() === 'authorization') {
+            if (typeof value !== 'string' || !value.trim()) throw new UnauthorizedException('缺少 Bearer 访问令牌')
+            if (!/^Bearer\s+\S+$/i.test(value)) throw new UnauthorizedException('Bearer 访问令牌格式错误')
+            headers.set(name, value)
+            return
         }
-        if (name.toLowerCase() === 'authorization' && !/^Bearer\s+\S+$/i.test(value)) {
-            throw new UnauthorizedException('Bearer 访问令牌格式错误')
-        }
+        if (value === undefined || value === null || (typeof value === 'string' && !value.trim())) return
+        if (typeof value !== 'string') throw new Error(`Feign Header 参数 ${name} 必须是字符串`)
         headers.set(name, value)
     }
 

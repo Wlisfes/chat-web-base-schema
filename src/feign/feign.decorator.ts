@@ -1,4 +1,4 @@
-import { Body, Get, Headers, Post, Query, Req, applyDecorators } from '@nestjs/common'
+import { BadRequestException, Body, Get, Headers, Post, Query, Req, applyDecorators } from '@nestjs/common'
 import { PATH_METADATA } from '@nestjs/common/constants'
 import { Public } from '../runtime/auth/auth.decorator'
 import { ApiServiceDecorator } from '../decorator/api-service.decorator'
@@ -123,14 +123,33 @@ export function FeignQuery(name?: string): ParameterDecorator {
  * `fields` 用于二进制请求体接口：列出入参里通过 `x-feign-*` 请求头传输的标量字段名，
  * 服务端据此把请求头还原回业务字段（保留 `contentType` 这类大小写混合的字段名）。
  */
-export function FeignBody(fields?: readonly string[]): ParameterDecorator {
+export function FeignBody(fields?: readonly string[], options?: { required?: readonly string[] }): ParameterDecorator {
     const decorator = parameter('body')
     return (target, propertyKey, parameterIndex) => {
         decorator(target, propertyKey, parameterIndex)
-        if (!fields?.length || propertyKey === undefined) return
+        if (propertyKey === undefined) return
         const definition = methodDefinitions.get(target)?.get(propertyKey)
         const item = definition?.parameters.find(parameter => parameter.index === parameterIndex)
-        if (item) item.fields = [...fields]
+        if (!item) return
+        if (fields?.length) item.fields = [...fields]
+        if (options?.required?.length) item.required = [...options.required]
+    }
+}
+
+/**
+ * 校验二进制请求体接口的必填元数据字段。
+ *
+ * 调用端发送前校验，避免缺字段时发到上游才失败；服务端在还原入参后也校验一遍，
+ * 防止绕过客户端直接请求。必填字段必须是非空字符串，缺失或只有空白时抛出 BadRequestException。
+ */
+export function assertFeignBinaryRequiredFields(input: unknown, required: readonly string[] = []): void {
+    if (!required.length) return
+    const values = input && typeof input === 'object' ? (input as Record<string, unknown>) : {}
+    for (const field of required) {
+        const value = values[field]
+        if (typeof value !== 'string' || !value.trim()) {
+            throw new BadRequestException(`Feign 二进制请求体缺少必填字段 ${field}`)
+        }
     }
 }
 

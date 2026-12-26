@@ -2,7 +2,12 @@ import { Inject, ServiceUnavailableException, UnauthorizedException } from '@nes
 import { ConfigService } from '@nestjs/config'
 import { timingSafeEqual } from 'node:crypto'
 import { getActiveRequest, getRawBody } from '@/utils/modules/request-context'
-import { decodeFeignBinaryMetaHeaders, getFeignClientOptions, getFeignMethodDefinitions } from './feign.decorator'
+import {
+    assertFeignBinaryRequiredFields,
+    decodeFeignBinaryMetaHeaders,
+    getFeignClientOptions,
+    getFeignMethodDefinitions
+} from './feign.decorator'
 import type * as FeignTypes from './feign.interface'
 
 /**
@@ -65,8 +70,10 @@ export abstract class FeignWebClient<TImplementation extends object> {
                   : undefined
         const meta = decodeFeignBinaryMetaHeaders(headers, input, this.getBodyFields(definition))
         const rawBody = getRawBody(request ?? input)
+        const resolvedInput = { ...input, ...meta, buffer: rawBody }
+        assertFeignBinaryRequiredFields(resolvedInput, this.getRequiredBodyFields(definition))
         const resolved = [...args]
-        resolved[bodyIndex] = { ...input, ...meta, buffer: rawBody }
+        resolved[bodyIndex] = resolvedInput
         return resolved
     }
 
@@ -79,6 +86,12 @@ export abstract class FeignWebClient<TImplementation extends object> {
     private getBodyFields(definition: FeignTypes.FeignMethodDefinition): string[] {
         const body = definition.parameters.find(parameter => parameter.kind === 'body')
         return body?.fields ?? []
+    }
+
+    /** 读取二进制请求体声明的必填业务字段名，缺失时由分发层校验拦截。 */
+    private getRequiredBodyFields(definition: FeignTypes.FeignMethodDefinition): string[] {
+        const body = definition.parameters.find(parameter => parameter.kind === 'body')
+        return body?.required ?? []
     }
 
     /**

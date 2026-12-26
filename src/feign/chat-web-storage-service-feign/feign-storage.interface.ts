@@ -14,6 +14,8 @@ export type StorageFileInfoResult = StorageDto.StorageFileInfoResponseDto
 export interface StorageUploadBufferInput {
     /**对象目录前缀，由存储层拼上随机 UUID 生成对象键；不传使用桶根目录*/
     folder?: string
+    /**原始文件名（调用方上传时的文件名），Feign 调用时必填*/
+    fileName: string
     /**文件内容*/
     buffer: Buffer
     /**对象内容类型；不传默认 application/octet-stream*/

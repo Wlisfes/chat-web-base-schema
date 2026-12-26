@@ -12,6 +12,7 @@ import { FEIGN_FETCH } from './feign.constants'
 import {
     FEIGN_RAW_BODY_HEADER,
     FEIGN_RAW_BODY_HEADER_VALUE,
+    assertFeignBinaryRequiredFields,
     getFeignBinaryHeaderName,
     getFeignClientOptions,
     getFeignMethodDefinitions,
@@ -88,6 +89,7 @@ export class FeignClientFactory implements OnApplicationBootstrap {
             if (definition.requestType === 'binary') {
                 const binaryBody = extractFeignBinaryBody(body)
                 if (!binaryBody) throw new Error('Feign 二进制请求体入参缺少 Buffer 或 Uint8Array 字段')
+                assertFeignBinaryRequiredFields(body, definition.parameters.find(parameter => parameter.kind === 'body')?.required)
                 this.appendBinaryMetaHeaders(headers, body)
                 headers.set('content-type', 'application/octet-stream')
                 headers.set(FEIGN_RAW_BODY_HEADER, FEIGN_RAW_BODY_HEADER_VALUE)

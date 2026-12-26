@@ -10,7 +10,7 @@ const {
     FeignWebClient,
     getFeignMethodDefinitions
 } = require('../dist/src/feign')
-const { RAW_BODY_SYMBOL } = require('../dist/src/utils/modules/request-context')
+const { RAW_BODY_SYMBOL, runWithRequestContext } = require('../dist/src/utils/modules/request-context')
 
 function config() {
     const values = {
@@ -43,7 +43,7 @@ FeignPost('/object/upload', { operation: { summary: '上传' }, response: { type
     uploadDescriptor
 )
 FeignHeader('authorization')(UploadClient.prototype, 'httpBaseMathUpload', 0)
-FeignBody(['folder', 'contentType'])(UploadClient.prototype, 'httpBaseMathUpload', 1)
+FeignBody(['folder', 'contentType', 'createBy'])(UploadClient.prototype, 'httpBaseMathUpload', 1)
 
 test('binary request sends the Buffer field as raw body and encodes scalar meta fields into x-feign-* headers', async () => {
     const calls = []
@@ -87,11 +87,19 @@ test('server binary dispatch resolves the raw body and decoded header fields fro
     const controller = Object.create(FeignWebClient.prototype)
     controller.implementation = implementation
     controller.constructor = UploadClient
-    const request = { headers: { 'x-feign-folder': encodeURIComponent('sms/sheet') } }
+    // 真实服务端：Nest 只按 @FeignHeader/@FeignBody 注入参数，body 参数是普通对象（raw 请求被跳过 JSON 解析后为 {}）；
+    // 原始字节与 x-feign-* 请求头挂在请求上下文里的请求对象上，分发时要从那里取，而不是从 body 对象取。
+    const request = { headers: { 'x-feign-folder': encodeURIComponent('sms/sheet'), 'x-feign-createby': encodeURIComponent('1024') } }
     request[RAW_BODY_SYMBOL] = Buffer.from('hello')
-    await FeignWebClient.prototype.dispatch.call(controller, 'httpBaseMathUpload', 'Bearer service-token', request)
+    const injectedBody = { marker: 'nestjs-injected' }
+    await runWithRequestContext(
+        'server-binary-request',
+        () => FeignWebClient.prototype.dispatch.call(controller, 'httpBaseMathUpload', 'Bearer service-token', injectedBody),
+        request
+    )
     assert.equal(received[0].authorization, 'Bearer service-token')
     assert.equal(received[0].input.folder, 'sms/sheet')
+    assert.equal(received[0].input.createBy, '1024')
     assert.deepEqual(received[0].input.buffer, Buffer.from('hello'))
 })
 

@@ -30,7 +30,7 @@ export class FeignClientStorageManager extends FeignWebClient<StorageTypes.Feign
      *
      * 控制面走 Feign（仅几百字节 JSON），文件原文由调用方一次性 PUT 到 Garage，
      * 不经网关与存储服务中转，避免 Base64 体积膨胀和逐跳内存复制。
-     * 对象键为「目录/随机 UUID」，文件 ID 即该 UUID；文件名不进入对象键。
+     * 对象键为「folder/随机 UUID」，文件 ID 即该 UUID；文件名不进入对象键。
      * fileUrl 是临时下载签名地址，只用于即时返回前端，不要落库。
      * 直传失败时抛 BadGatewayException；对象未写入，无需清理。
      */
@@ -38,9 +38,9 @@ export class FeignClientStorageManager extends FeignWebClient<StorageTypes.Feign
         authorization: string,
         input: StorageTypes.StorageUploadBufferInput
     ): Promise<StorageTypes.StorageUploadedObject> {
-        const directory = input.directory?.trim().replace(/^\/+|\/+$/g, '')
+        const folder = input.folder?.trim().replace(/^\/+|\/+$/g, '')
         const fileId = randomUUID()
-        const key = directory ? `${directory}/${fileId}` : fileId
+        const key = folder ? `${folder}/${fileId}` : fileId
         const presigned = await this.httpBaseStoragePresignUpload(authorization, {
             key,
             contentType: input.contentType,

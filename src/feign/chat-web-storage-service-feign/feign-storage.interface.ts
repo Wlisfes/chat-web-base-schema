@@ -5,7 +5,7 @@ export type StorageObject = StorageDto.StorageObjectResponseDto
 /**预签名直传上传对象的入参：内容以 Buffer 提供，直传 Garage，不经服务中转。*/
 export interface StorageUploadBufferInput {
     /**对象目录前缀，由存储层拼上随机 UUID 生成对象键；不传使用桶根目录*/
-    directory?: string
+    folder?: string
     /**文件内容*/
     buffer: Buffer
     /**原始文件名；写入 storage 文件表；不传时记录为空*/

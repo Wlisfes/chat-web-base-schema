@@ -275,7 +275,7 @@ export class StoragePresignResponseDto {
     headers: Record<string, string>
 
     @ApiProperty({ description: '过期时间（yyyy-MM-dd HH:mm:ss）', example: '2026-12-25 18:15:00' })
-    expiresAt: string
+    expire: string
 
     @ApiProperty({ description: '存储桶', example: 'web' })
     bucket: string

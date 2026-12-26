@@ -1,5 +1,21 @@
 # Deployment changelog
 
+## 2026-12-26 — uploadStorageBuffer 入参 directory 更名为 folder
+
+- Affected consumers: storage 与 sms 服务升级到新版本共享包。
+- Change: `StorageUploadBufferInput.directory` 更名为 `folder`，对象键仍按「目录/随机 UUID」生成。
+- Machine-side operations: 无。
+- Verification: `yarn verify`；storage 与 sms 服务升级后运行 `yarn test`。
+- Rollback: 回退共享包版本并同步还原调用方入参名。
+
+## 2026-12-26 — uploadStorageBuffer 入参 directory 更名为 folder
+
+- Affected consumers: storage 与 sms 服务升级到新版本共享包。
+- Change: `StorageUploadBufferInput.directory` 更名为 `folder`，对象键仍按「目录/随机 UUID」生成。
+- Machine-side operations: 无。
+- Verification: `yarn verify`；storage 与 sms 服务升级后运行 `yarn test`。
+- Rollback: 回退共享包版本并同步还原调用方入参名。
+
 ## 2026-12-26 — Storage 文件表新增来源服务字段
 
 - Affected consumers: 升级到包含 `source` 字段的共享包版本的 storage 服务；已有 storage 库需执行增量 SQL。

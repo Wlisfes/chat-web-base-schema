@@ -1,7 +1,7 @@
 import { BadGatewayException } from '@nestjs/common'
 import { randomUUID } from 'node:crypto'
 import { ConfigService } from '@nestjs/config'
-import { FeignBody, FeignClient, FeignHeader, FeignPost } from '../feign.decorator'
+import { FeignBinaryResponse, FeignBody, FeignClient, FeignHeader, FeignPost } from '../feign.decorator'
 import { FeignWebClient } from '../feign.web.client'
 import * as StorageDto from './feign-storage.dto'
 import type * as StorageTypes from './feign-storage.interface'
@@ -97,16 +97,17 @@ export class FeignClientStorageManager extends FeignWebClient<StorageTypes.Feign
         return this.dispatch('httpBaseStorageObjectExistResolver', _authorization, _input)
     }
 
-    /**下载对象内容，以 Base64 返回**/
+    /**下载对象内容，返回原始字节**/
+    @FeignBinaryResponse()
     @FeignPost('/object/download', {
         operation: { summary: '供内部服务下载对象内容' },
         request: { source: 'body', type: StorageDto.StorageObjectKeyRequestDto },
-        response: { type: StorageDto.StorageObjectContentResponseDto, description: '对象内容与元数据' }
+        response: { envelope: false, contentType: 'application/octet-stream', description: '对象原始字节' }
     })
     async httpBaseStorageObjectDownload(
         @FeignHeader('authorization') _authorization: string,
         @FeignBody() _input: StorageTypes.StorageObjectKeyInput
-    ): Promise<StorageTypes.StorageObjectContent> {
+    ): Promise<Buffer> {
         return this.dispatch('httpBaseStorageObjectDownload', _authorization, _input)
     }
 

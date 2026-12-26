@@ -47,8 +47,8 @@ export interface FeignClientStorageImplementation {
     httpBaseStorageObjectResolver(authorization: string, input: StorageObjectKeyInput): Promise<StorageObject>
     /**检查对象是否存在**/
     httpBaseStorageObjectExistResolver(authorization: string, input: StorageObjectKeyInput): Promise<StorageObjectExist>
-    /**下载对象内容，以 Base64 返回**/
-    httpBaseStorageObjectDownload(authorization: string, input: StorageObjectKeyInput): Promise<StorageObjectContent>
+    /**下载对象内容，返回原始字节（HTTP 响应体为对象字节，不包统一 JSON 外壳）**/
+    httpBaseStorageObjectDownload(authorization: string, input: StorageObjectKeyInput): Promise<Buffer>
     /**删除对象，对象不存在时同样返回成功**/
     httpBaseStorageObjectDelete(authorization: string, input: StorageObjectKeyInput): Promise<StorageObjectDeleteResult>
     /**按前缀列出对象和子目录**/

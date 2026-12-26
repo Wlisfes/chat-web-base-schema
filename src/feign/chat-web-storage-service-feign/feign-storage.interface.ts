@@ -2,12 +2,12 @@ import type * as StorageDto from './feign-storage.dto'
 
 /**存储对象元数据的基础字段。*/
 export type StorageObject = StorageDto.StorageObjectResponseDto
-/**查询对象元数据的响应：对象元数据 + 文件字段（fileId、fileName、fileKey、fileSize、bucket、source）。*/
-export type StorageObjectInfo = StorageDto.StorageObjectInfoResponseDto
 /**按文件 ID 查询文件信息的入参。*/
 export type StorageFileIdInput = StorageDto.StorageFileIdRequestDto
-/**文件信息：上传、获取文件信息、获取下载地址三个接口共用的文件字段。*/
+/**文件信息：上传、获取文件信息共用的文件字段。*/
 export type StorageFileInfo = StorageDto.StorageFileInfoResponseDto
+/**按文件 ID 查询文件信息的响应：统一文件字段 + 本次查询重新签发的一次性下载地址。*/
+export type StorageObjectResolve = StorageDto.StorageObjectResolveResponseDto
 /**按文件 ID 查询文件信息的结果；文件表没有记录时不返回数据。*/
 export type StorageFileInfoResult = StorageDto.StorageFileInfoResponseDto
 /**上传对象的入参：内容以 Buffer 提供，由 Storage 服务上传到 Garage 并把记录写入 storage 文件表。*/
@@ -48,19 +48,10 @@ export type StorageObjectDeleteResult = StorageDto.StorageObjectDeleteResponseDt
 export type StorageListObjectInput = StorageDto.StorageListObjectRequestDto
 /**按前缀列出存储对象的返回结果。*/
 export type StorageListObjectResult = StorageDto.StorageListObjectResponseDto
-/**生成预签名地址的请求入参。*/
-export type StoragePresignInput = StorageDto.StoragePresignRequestDto
-/**生成预签名地址的返回结果。*/
-export type StoragePresignResult = StorageDto.StoragePresignResponseDto
-/**生成下载预签名地址的返回结果：预签名地址 + 文件字段（fileId、fileName、fileKey、fileSize、bucket、source）。*/
-export type StoragePresignDownloadResult = StorageDto.StoragePresignDownloadResponseDto
-
 /** Storage 服务 Feign 服务端实现必须满足的接口。 */
 export interface FeignClientStorageImplementation {
-    /**查询对象元数据，并返回 storage 文件表记录的文件字段（fileId、fileName 等）**/
-    httpBaseStorageObjectResolver(authorization: string, input: StorageObjectKeyInput): Promise<StorageObjectInfo>
-    /**按文件 ID 查询文件信息；文件 ID 即对象键末尾的随机 UUID**/
-    httpBaseStorageFileResolver(authorization: string, input: StorageFileIdInput): Promise<StorageFileInfoResult | undefined>
+    /**按文件 ID 查询文件信息；文件 ID 即对象键末尾的随机 UUID，返回文件字段（fileId、fileName、fileKey、fileSize、bucket、source）**/
+    httpBaseStorageObjectResolver(authorization: string, input: StorageFileIdInput): Promise<StorageObjectResolve | undefined>
     /**检查对象是否存在**/
     httpBaseStorageObjectExistResolver(authorization: string, input: StorageObjectKeyInput): Promise<StorageObjectExist>
     /**下载对象内容，返回原始字节（HTTP 响应体为对象字节，不包统一 JSON 外壳）**/
@@ -69,10 +60,6 @@ export interface FeignClientStorageImplementation {
     httpBaseStorageObjectDelete(authorization: string, input: StorageObjectKeyInput): Promise<StorageObjectDeleteResult>
     /**按前缀列出对象和子目录**/
     httpBaseStorageColumnObject(authorization: string, input: StorageListObjectInput): Promise<StorageListObjectResult>
-    /**生成对象下载的预签名地址，并返回文件字段（fileId、fileName、fileKey、fileSize、bucket、source）**/
-    httpBaseStoragePresignDownload(authorization: string, input: StoragePresignInput): Promise<StoragePresignDownloadResult>
-    /**生成对象上传的预签名地址**/
-    httpBaseStoragePresignUpload(authorization: string, input: StoragePresignInput): Promise<StoragePresignResult>
     /**服务间上传对象：入参与其他 Feign 接口一致（authorization + 业务入参），storage 生成对象键、上传 Garage、写入文件表并返回文件字段与临时下载地址**/
     httpBaseStorageUploadObject(authorization: string, input: StorageUploadObjectOptions): Promise<StorageUploadObjectResult>
 }

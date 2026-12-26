@@ -23,36 +23,20 @@ export class FeignClientStorageManager extends FeignWebClient<StorageTypes.Feign
         super(service, configService)
     }
 
-    /**查询对象元数据**/
+    /**按文件 ID 查询文件信息**/
     @FeignPost('/object/resolve', {
-        operation: { summary: '供内部服务查询对象元数据' },
-        request: { source: 'body', type: StorageDto.StorageObjectKeyRequestDto },
+        operation: { summary: '供内部服务按文件 ID 查询文件信息' },
+        request: { source: 'body', type: StorageDto.StorageFileIdRequestDto },
         response: {
-            type: StorageDto.StorageObjectInfoResponseDto,
-            description: '对象元数据与 storage 文件表记录的文件字段（fileId、fileName、fileKey、fileSize、bucket、source）'
+            type: StorageDto.StorageObjectResolveResponseDto,
+            description: '文件字段（fileId、fileName、fileKey、fileSize、bucket、source）与一次性下载地址（fileUrl、checkUrl、expire）'
         }
     })
     async httpBaseStorageObjectResolver(
         @FeignHeader('authorization') _authorization: string,
-        @FeignBody() _input: StorageTypes.StorageObjectKeyInput
-    ): Promise<StorageTypes.StorageObjectInfo> {
-        return this.dispatch('httpBaseStorageObjectResolver', _authorization, _input)
-    }
-
-    /**按文件 ID 查询文件信息**/
-    @FeignPost('/file/resolve', {
-        operation: { summary: '供内部服务按文件 ID 查询文件信息' },
-        request: { source: 'body', type: StorageDto.StorageFileIdRequestDto },
-        response: {
-            type: StorageDto.StorageFileInfoResponseDto,
-            description: '文件信息（fileId、fileName、fileKey、fileSize、bucket、source）'
-        }
-    })
-    async httpBaseStorageFileResolver(
-        @FeignHeader('authorization') _authorization: string,
         @FeignBody() _input: StorageTypes.StorageFileIdInput
-    ): Promise<StorageTypes.StorageFileInfoResult | undefined> {
-        return this.dispatch('httpBaseStorageFileResolver', _authorization, _input)
+    ): Promise<StorageTypes.StorageObjectResolve | undefined> {
+        return this.dispatch('httpBaseStorageObjectResolver', _authorization, _input)
     }
 
     /**检查对象是否存在**/
@@ -106,35 +90,6 @@ export class FeignClientStorageManager extends FeignWebClient<StorageTypes.Feign
         @FeignBody() _input: StorageTypes.StorageListObjectInput
     ): Promise<StorageTypes.StorageListObjectResult> {
         return this.dispatch('httpBaseStorageColumnObject', _authorization, _input)
-    }
-
-    /**生成对象下载的预签名地址**/
-    @FeignPost('/presign/download', {
-        operation: { summary: '供内部服务生成对象下载预签名地址' },
-        request: { source: 'body', type: StorageDto.StoragePresignRequestDto },
-        response: {
-            type: StorageDto.StoragePresignDownloadResponseDto,
-            description: '下载预签名地址与文件字段（fileId、fileName、fileKey、fileSize、bucket、source）'
-        }
-    })
-    async httpBaseStoragePresignDownload(
-        @FeignHeader('authorization') _authorization: string,
-        @FeignBody() _input: StorageTypes.StoragePresignInput
-    ): Promise<StorageTypes.StoragePresignDownloadResult> {
-        return this.dispatch('httpBaseStoragePresignDownload', _authorization, _input)
-    }
-
-    /**生成对象上传的预签名地址**/
-    @FeignPost('/presign/upload', {
-        operation: { summary: '供内部服务生成对象上传预签名地址' },
-        request: { source: 'body', type: StorageDto.StoragePresignRequestDto },
-        response: { type: StorageDto.StoragePresignResponseDto, description: '上传预签名地址' }
-    })
-    async httpBaseStoragePresignUpload(
-        @FeignHeader('authorization') _authorization: string,
-        @FeignBody() _input: StorageTypes.StoragePresignInput
-    ): Promise<StorageTypes.StoragePresignResult> {
-        return this.dispatch('httpBaseStoragePresignUpload', _authorization, _input)
     }
 
     /**

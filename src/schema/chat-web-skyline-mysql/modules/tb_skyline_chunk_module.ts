@@ -49,7 +49,8 @@ export enum TbSkylineChunkModuleType {
     CHUNK_CRM_USER_SOURCE = 'CHUNK_CRM_USER_SOURCE',
     CHUNK_SRM_USER_SOURCE = 'CHUNK_SRM_USER_SOURCE',
     CHUNK_SRM_SIMBANK_MODEL = 'CHUNK_SRM_SIMBANK_MODEL',
-    CHUNK_SRM_NUMBER_RANGE = 'CHUNK_SRM_NUMBER_RANGE'
+    CHUNK_SRM_NUMBER_RANGE = 'CHUNK_SRM_NUMBER_RANGE',
+    CHUNK_SKYLINE_TIMEZONE = 'CHUNK_SKYLINE_TIMEZONE'
 }
 
 export const TbSkylineChunkModuleTypeDefinition = defineEnumMetadata(TbSkylineChunkModuleType, '枚举类型编码', {
@@ -87,6 +88,11 @@ export const TbSkylineChunkModuleTypeDefinition = defineEnumMetadata(TbSkylineCh
         label: '号段码',
         description: 'SRM 路由规则号段码',
         type: 'pink'
+    },
+    [TbSkylineChunkModuleType.CHUNK_SKYLINE_TIMEZONE]: {
+        label: '时区',
+        description: 'Skyline 时区，UTC-12 至 UTC+14 整点时区',
+        type: 'red'
     }
 })
 

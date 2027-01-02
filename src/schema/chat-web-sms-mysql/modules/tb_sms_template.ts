@@ -7,12 +7,11 @@ import { TbSmsAppType, TbSmsAppTypeDefinition } from './tb_sms_app'
 export enum TbSmsTemplateColumn {
     KEY_ID = 'key_id',
     USER_KEY_ID = 'user_key_id',
-    APP_KEY_ID = 'app_key_id',
     TEMPLATE_ID = 'template_id',
     TEMPLATE_NAME = 'template_name',
     TYPE = 'type',
     AUDIT = 'audit',
-    CONTENT = 'content',
+    TEXT_CONTENT = 'text_content',
     HTML_CONTENT = 'html_content',
     REJECT_REASON = 'reject_reason',
     CREATE_BY = 'create_by',
@@ -41,11 +40,6 @@ export class TbSmsTemplateDto extends DataBaseByDto {
     @Min(1, { message: '客户主键必须大于0' })
     userKeyId: number
 
-    @ApiProperty({ description: 'SMS 短信应用主键', example: 1002009 })
-    @IsInt({ message: '短信应用主键必须是整数' })
-    @Min(1, { message: '短信应用主键必须大于0' })
-    appKeyId: number
-
     @ApiProperty({ description: '短信模板ID，固定16位字母数字', example: 'SMS202611270001' })
     @IsString({ message: '短信模板ID必须是字符串' })
     @IsNotEmpty({ message: '短信模板ID必填' })
@@ -59,7 +53,7 @@ export class TbSmsTemplateDto extends DataBaseByDto {
     templateName: string
 
     @ApiProperty({ description: TbSmsAppTypeDefinition.comment, enum: TbSmsAppType, enumName: 'TbSmsAppType' })
-    @IsEnum(TbSmsAppType, { message: '短信类型格式错误' })
+    @IsEnum(TbSmsAppType, { message: '模板类型格式错误' })
     type: TbSmsAppType
 
     @ApiProperty({ description: TbSmsTemplateAuditDefinition.comment, enum: TbSmsTemplateAudit, enumName: 'TbSmsTemplateAudit' })
@@ -70,7 +64,7 @@ export class TbSmsTemplateDto extends DataBaseByDto {
     @IsString({ message: '模板内容必须是字符串' })
     @IsNotEmpty({ message: '模板内容必填' })
     @MaxLength(1024, { message: '模板内容长度不能超过1024位' })
-    content: string
+    textContent: string
 
     @ApiProperty({ description: '模板富文本内容', example: '<p>您的验证码为 ${code}，5分钟内有效。</p>' })
     @IsString({ message: '模板富文本内容必须是字符串' })
@@ -86,15 +80,12 @@ export class TbSmsTemplateDto extends DataBaseByDto {
 
 @Index('uk_tb_sms_template_template_id', ['templateId'], { unique: true })
 @Index('idx_tb_sms_template_user_create_time', ['userKeyId', 'createTime'])
-@Index('idx_tb_sms_template_app_create_time', ['appKeyId', 'createTime'])
+@Index('idx_tb_sms_template_type', ['type'])
 @Index('idx_tb_sms_template_audit', ['audit'])
 @Entity({ name: 'tb_sms_template', comment: 'SMS 短信模板表' })
 export class TbSmsTemplate extends DataBaseByAdapter {
     @Column({ name: TbSmsTemplateColumn.USER_KEY_ID, type: 'int', nullable: false, comment: 'CRM 客户主键' })
     userKeyId: number
-
-    @Column({ name: TbSmsTemplateColumn.APP_KEY_ID, type: 'int', nullable: false, comment: 'SMS 短信应用主键' })
-    appKeyId: number
 
     @Column({ name: TbSmsTemplateColumn.TEMPLATE_ID, type: 'varchar', length: 16, nullable: false, comment: '短信模板ID' })
     templateId: string
@@ -114,8 +105,8 @@ export class TbSmsTemplate extends DataBaseByAdapter {
     })
     audit: TbSmsTemplateAudit
 
-    @Column({ name: TbSmsTemplateColumn.CONTENT, type: 'text', nullable: false, comment: '模板内容，变量使用 ${name}' })
-    content: string
+    @Column({ name: TbSmsTemplateColumn.TEXT_CONTENT, type: 'text', nullable: false, comment: '模板内容，变量使用 ${name}' })
+    textContent: string
 
     @Column({ name: TbSmsTemplateColumn.HTML_CONTENT, type: 'text', nullable: false, comment: '模板富文本内容' })
     htmlContent: string

@@ -7,7 +7,6 @@ import { TbSmsAppType, TbSmsAppTypeDefinition } from './tb_sms_app'
 export enum TbSmsTemplateColumn {
     KEY_ID = 'key_id',
     USER_KEY_ID = 'user_key_id',
-    TEMPLATE_ID = 'template_id',
     TEMPLATE_NAME = 'template_name',
     TYPE = 'type',
     AUDIT = 'audit',
@@ -39,12 +38,6 @@ export class TbSmsTemplateDto extends DataBaseByDto {
     @IsInt({ message: '客户主键必须是整数' })
     @Min(1, { message: '客户主键必须大于0' })
     userKeyId: number
-
-    @ApiProperty({ description: '短信模板ID，固定16位字母数字', example: 'SMS202611270001' })
-    @IsString({ message: '短信模板ID必须是字符串' })
-    @IsNotEmpty({ message: '短信模板ID必填' })
-    @MaxLength(16, { message: '短信模板ID长度不能超过16位' })
-    templateId: string
 
     @ApiProperty({ description: '模板名称', example: '登录动态验证码' })
     @IsString({ message: '模板名称必须是字符串' })
@@ -78,7 +71,6 @@ export class TbSmsTemplateDto extends DataBaseByDto {
     rejectReason: string
 }
 
-@Index('uk_tb_sms_template_template_id', ['templateId'], { unique: true })
 @Index('idx_tb_sms_template_user_create_time', ['userKeyId', 'createTime'])
 @Index('idx_tb_sms_template_type', ['type'])
 @Index('idx_tb_sms_template_audit', ['audit'])
@@ -86,9 +78,6 @@ export class TbSmsTemplateDto extends DataBaseByDto {
 export class TbSmsTemplate extends DataBaseByAdapter {
     @Column({ name: TbSmsTemplateColumn.USER_KEY_ID, type: 'int', nullable: false, comment: 'CRM 客户主键' })
     userKeyId: number
-
-    @Column({ name: TbSmsTemplateColumn.TEMPLATE_ID, type: 'varchar', length: 16, nullable: false, comment: '短信模板ID' })
-    templateId: string
 
     @Column({ name: TbSmsTemplateColumn.TEMPLATE_NAME, type: 'varchar', length: 64, nullable: false, comment: '模板名称' })
     templateName: string

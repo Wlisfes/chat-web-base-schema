@@ -1,7 +1,6 @@
 CREATE TABLE IF NOT EXISTS `tb_sms_template` (
     `key_id` int NOT NULL AUTO_INCREMENT COMMENT '表主键',
     `user_key_id` int NOT NULL COMMENT 'CRM 客户主键',
-    `template_id` varchar(16) NOT NULL COMMENT '短信模板ID',
     `template_name` varchar(64) NOT NULL COMMENT '模板名称',
     `type` varchar(32) NOT NULL COMMENT '模板类型：MRKT=营销短信（用于营销推广内容）；NTFY=通知短信（用于业务通知内容）；SOTP=验证码（用于一次性验证码）',
     `audit` varchar(32) NOT NULL COMMENT '短信模板审核状态：pending=待审核（已提交，尚未审核，不能用于发送）；passed=已通过（审核通过，可用于发送短信）；rejected=未通过（审核未通过，不能用于发送短信）；disabled=已禁用（已禁用，不能用于发送）',
@@ -13,7 +12,6 @@ CREATE TABLE IF NOT EXISTS `tb_sms_template` (
     `create_time` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT '创建时间',
     `modify_time` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3) COMMENT '更新时间',
     PRIMARY KEY (`key_id`),
-    UNIQUE KEY `uk_tb_sms_template_template_id` (`template_id`),
     KEY `idx_tb_sms_template_user_create_time` (`user_key_id`, `create_time`),
     KEY `idx_tb_sms_template_type` (`type`),
     KEY `idx_tb_sms_template_audit` (`audit`)
